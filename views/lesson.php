@@ -1,0 +1,7 @@
+<?php $t = '<input type="hidden" name="_csrf" value="' . e(Lumina\Csrf::token()) . '">'; $b = "/instructor/courses/$cid/lessons/{$lesson['id']}"; ?>
+<a href="<?= e($url("/instructor/courses/$cid")) ?>">Back to course</a><h1>Edit lesson</h1>
+<form class="stack" method="post" action="<?= e($url($b)) ?>"><?= $t ?><label for="t">Title</label><input id="t" name="title" required maxlength="190" value="<?= e($lesson['title']) ?>"><label for="d">Content</label><textarea id="d" name="body" rows="8" required><?= e($lesson['content']) ?></textarea><button>Save lesson</button></form>
+<h2>Quiz questions</h2><ol><?php foreach ($questions as $q): ?><li><?= e($q['question_text']) ?></li><?php endforeach ?></ol>
+<form class="stack" method="post" action="<?= e($url("$b/question")) ?>"><?= $t ?><label for="q">Question</label><input id="q" name="text" required>
+<?php for ($i = 0; $i < 4; $i++): ?><label>Option <?= $i + 1 ?> <input name="o[<?= $i ?>]" <?= $i < 2 ? 'required' : '' ?>></label><label><input type="radio" name="correct" value="<?= $i ?>" <?= $i ? '' : 'checked' ?>> Option <?= $i + 1 ?> is correct</label><?php endfor ?><button>Add question</button></form>
+<h2>Delete lesson</h2><form method="post" action="<?= e($url("$b/delete")) ?>" data-confirm><?= $t ?><p>This also removes its quiz, attempts and progress.</p><label><input type="checkbox" required> I understand</label> <button>Delete lesson</button></form>

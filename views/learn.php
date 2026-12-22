@@ -1,0 +1,4 @@
+<div class="learn"><nav aria-label="Lessons"><h2><?= e($course['title']) ?></h2><ol><?php foreach ($lessons as $l): ?>
+<li><a <?= $l['id'] == $lesson['id'] ? 'aria-current="page"' : '' ?> href="<?= e($url("/courses/{$course['slug']}/learn/{$l['id']}")) ?>"><?= e($l['title']) ?></a><?= $l['done'] ? ' <small>Done</small>' : '' ?></li>
+<?php endforeach ?></ol></nav><article><h1><?= e($lesson['title']) ?></h1><p><?= nl2br(e($lesson['content'])) ?></p>
+<?php if ($lesson['done']): ?><p><strong>Completed</strong></p><?php else: ?><form method="post"><input type="hidden" name="_csrf" value="<?= e(Lumina\Csrf::token()) ?>"><button>Mark complete</button></form><?php endif ?><?php if ($quiz): ?><p><a class="button" href="<?= e($url("/courses/{$course['slug']}/quiz/{$quiz['id']}")) ?>">Go to quiz</a></p><?php endif ?></article></div>
