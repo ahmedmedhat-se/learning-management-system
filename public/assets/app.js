@@ -1,8 +1,8 @@
 const root = document.documentElement;
-try { root.dataset.theme = localStorage.getItem('theme') || 'light'; } catch {}
+try { root.dataset.theme = localStorage.getItem('theme') || 'light'; } catch { }
 document.getElementById('theme').addEventListener('click', () => {
   root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
-  try { localStorage.setItem('theme', root.dataset.theme); } catch {}
+  try { localStorage.setItem('theme', root.dataset.theme); } catch { }
 });
 document.querySelectorAll('form[method=post]').forEach(f => f.addEventListener('submit', () => f.querySelector('button').disabled = true));
 const quiz = document.getElementById('quiz');
@@ -14,8 +14,8 @@ if (quiz) {
     $('step').textContent = `Question ${i + 1} of ${sets.length}`;
     $('prev').hidden = i === 0; $('next').hidden = i === sets.length - 1; $('send').hidden = !$('next').hidden;
   };
-  try { JSON.parse(localStorage.getItem(key) || '[]').forEach(([n, v]) => { const r = quiz.querySelector(`[name="${n}"][value="${v}"]`); if (r) r.checked = true; }); } catch {}
-  quiz.addEventListener('change', () => { try { localStorage.setItem(key, JSON.stringify([...new FormData(quiz)].filter(([n]) => n.startsWith('a[')))); } catch {} });
+  try { JSON.parse(localStorage.getItem(key) || '[]').forEach(([n, v]) => { const r = quiz.querySelector(`[name="${n}"][value="${v}"]`); if (r) r.checked = true; }); } catch { }
+  quiz.addEventListener('change', () => { try { localStorage.setItem(key, JSON.stringify([...new FormData(quiz)].filter(([n]) => n.startsWith('a[')))); } catch { } });
   const submit = () => { if (sent) return; sent = true; quiz.submit(); };
   quiz.addEventListener('submit', e => { e.preventDefault(); $('prev').disabled = false; $('confirm').showModal(); });
   $('yes').onclick = submit; $('no').onclick = () => $('confirm').close();

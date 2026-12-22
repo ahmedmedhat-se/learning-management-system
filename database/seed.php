@@ -21,7 +21,8 @@ return function (PDO $db): void {
             : [['Which statement reads rows?', 'SELECT', 'DELETE'], ['Which clause filters rows?', 'WHERE', 'ORDER BY'], ['Which clause sorts results?', 'ORDER BY', 'GROUP BY'], ['Which function counts rows?', 'COUNT', 'SUM'], ['Which keyword removes duplicate results?', 'DISTINCT', 'LIMIT']];
         foreach ($bank as $i => [$text, $right, $wrong]) {
             $qid = $add('questions', ['quiz_id' => $qz, 'question_text' => $text, 'points' => 1, 'position' => $i]);
-            $opts = [[$right, 1], [$wrong, 0]]; if ($i % 2) $opts = array_reverse($opts);
+            $opts = [[$right, 1], [$wrong, 0]];
+            if ($i % 2) $opts = array_reverse($opts);
             foreach ($opts as [$o, $ok]) $add('options', ['question_id' => $qid, 'option_text' => $o, 'is_correct' => $ok]);
         }
     }
