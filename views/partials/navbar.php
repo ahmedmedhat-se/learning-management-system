@@ -5,6 +5,7 @@ use App\Core\App;
 use App\Core\Request;
 use App\Core\Session;
 use App\Core\View;
+use App\Models\User;
 use App\Security\Csrf;
 
 $appUrl = rtrim((string) App::config('app.url', ''), '/');
@@ -12,6 +13,22 @@ $appName = (string) App::config('app.name', 'LMS');
 $userName = Session::get('user_name');
 $userRole = Session::get('user_role');
 $currentPath = (new Request())->path();
+
+$user = [];
+$avatarUrl = null;
+$initials = '?';
+
+if (Session::get('user_id')) {
+    $user = User::find((int) Session::get('user_id')) ?: [];
+    $avatarUrl = User::avatarUrl($user['avatar'] ?? null);
+}
+
+if (is_string($userName) && $userName !== '') {
+    $parts = preg_split('/\s+/', trim($userName)) ?: [];
+    $first = mb_substr($parts[0] ?? '', 0, 1);
+    $last = count($parts) > 1 ? mb_substr((string) end($parts), 0, 1) : '';
+    $initials = mb_strtoupper($first . $last) ?: '?';
+}
 
 $link = static fn(string $path): string => $appUrl . '/index.php?route=' . rawurlencode('/' . ltrim($path, '/'));
 
@@ -23,13 +40,7 @@ $isActive = static function (string $path) use ($currentPath): bool {
     return $currentPath === $path || str_starts_with($currentPath, $path . '/');
 };
 
-$initials = '?';
-if (is_string($userName) && $userName !== '') {
-    $parts = preg_split('/\s+/', trim($userName)) ?: [];
-    $first = mb_substr($parts[0] ?? '', 0, 1);
-    $last = count($parts) > 1 ? mb_substr((string) end($parts), 0, 1) : '';
-    $initials = mb_strtoupper($first . $last) ?: '?';
-}
+$isLoggedIn = is_string($userName) && $userName !== '';
 ?>
 <nav class="navbar navbar-expand-lg navbar-dark lms-navbar sticky-top" aria-label="Primary navigation">
     <div class="container">
@@ -53,23 +64,23 @@ if (is_string($userName) && $userName !== '') {
                     <a class="nav-link<?= $isActive('/courses') ? ' active' : '' ?>"
                        href="<?= View::escape($link('/courses')) ?>"
                        <?= $isActive('/courses') ? 'aria-current="page"' : '' ?>>
-                        <i class="bi bi-collection me-1 d-lg-none"></i>Catalog
+                        <i class="bi bi-collection me-1 d-lg-none" aria-hidden="true"></i>Catalog
                     </a>
                 </li>
 
-                <?php if (is_string($userName) && $userName !== ''): ?>
+                <?php if ($isLoggedIn): ?>
                     <li class="nav-item">
                         <a class="nav-link<?= $isActive('/dashboard') ? ' active' : '' ?>"
                            href="<?= View::escape($link('/dashboard')) ?>"
                            <?= $isActive('/dashboard') ? 'aria-current="page"' : '' ?>>
-                            <i class="bi bi-speedometer2 me-1 d-lg-none"></i>Dashboard
+                            <i class="bi bi-speedometer2 me-1 d-lg-none" aria-hidden="true"></i>Dashboard
                         </a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link<?= $isActive('/teach') ? ' active' : '' ?>"
                            href="<?= View::escape($link('/teach')) ?>"
                            <?= $isActive('/teach') ? 'aria-current="page"' : '' ?>>
-                            <i class="bi bi-easel me-1 d-lg-none"></i>Instructor Studio
+                            <i class="bi bi-easel me-1 d-lg-none" aria-hidden="true"></i>Instructor Studio
                         </a>
                     </li>
                     <?php if ($userRole === 'admin'): ?>
@@ -77,7 +88,7 @@ if (is_string($userName) && $userName !== '') {
                             <a class="nav-link<?= $isActive('/admin') ? ' active' : '' ?>"
                                href="<?= View::escape($link('/admin')) ?>"
                                <?= $isActive('/admin') ? 'aria-current="page"' : '' ?>>
-                                <i class="bi bi-shield-lock me-1 d-lg-none"></i>Admin
+                                <i class="bi bi-shield-lock me-1 d-lg-none" aria-hidden="true"></i>Admin
                             </a>
                         </li>
                     <?php endif; ?>
@@ -85,7 +96,7 @@ if (is_string($userName) && $userName !== '') {
             </ul>
 
             <div class="d-flex align-items-center gap-2 lms-nav-actions">
-                <?php if (is_string($userName) && $userName !== ''): ?>
+                <?php if ($isLoggedIn): ?>
 
                     <div class="dropdown">
                         <button class="btn lms-user-btn dropdown-toggle"
@@ -93,32 +104,56 @@ if (is_string($userName) && $userName !== '') {
                                 id="userMenu"
                                 data-bs-toggle="dropdown"
                                 aria-expanded="false"
-                                aria-haspopup="true">
-                            <span class="lms-avatar" aria-hidden="true"><?= View::escape($initials) ?></span>
+                                aria-haspopup="true"
+                                aria-label="Account menu for <?= View::escape($userName) ?>">
+                            <?php if ($avatarUrl): ?>
+                                <span class="lms-avatar lms-avatar-img" aria-hidden="true">
+                                    <img src="<?= View::escape($avatarUrl) ?>" alt="">
+                                </span>
+                            <?php else: ?>
+                                <span class="lms-avatar" aria-hidden="true"><?= View::escape($initials) ?></span>
+                            <?php endif; ?>
                             <span class="lms-user-name d-none d-lg-inline"><?= View::escape($userName) ?></span>
                         </button>
+
                         <ul class="dropdown-menu dropdown-menu-end lms-dropdown" aria-labelledby="userMenu">
                             <li class="lms-dropdown-header">
-                                <div class="fw-semibold text-truncate"><?= View::escape($userName) ?></div>
-                                <div class="small text-body-secondary text-capitalize">
-                                    <?= View::escape((string) ($userRole ?? 'member')) ?>
+                                <div class="d-flex align-items-center gap-2">
+                                    <?php if ($avatarUrl): ?>
+                                        <span class="lms-avatar lms-avatar-img" aria-hidden="true">
+                                            <img src="<?= View::escape($avatarUrl) ?>" alt="">
+                                        </span>
+                                    <?php else: ?>
+                                        <span class="lms-avatar" aria-hidden="true"><?= View::escape($initials) ?></span>
+                                    <?php endif; ?>
+                                    <div class="min-w-0">
+                                        <div class="fw-semibold text-truncate"><?= View::escape($userName) ?></div>
+                                        <div class="small text-body-secondary text-capitalize">
+                                            <?= View::escape((string) ($userRole ?? 'member')) ?>
+                                        </div>
+                                    </div>
                                 </div>
                             </li>
                             <li><hr class="dropdown-divider"></li>
                             <li>
+                                <a class="dropdown-item" href="<?= View::escape($link('/profile')) ?>">
+                                    <i class="bi bi-person-circle me-2" aria-hidden="true"></i>My profile
+                                </a>
+                            </li>
+                            <li>
                                 <a class="dropdown-item" href="<?= View::escape($link('/dashboard')) ?>">
-                                    <i class="bi bi-speedometer2 me-2"></i>Dashboard
+                                    <i class="bi bi-speedometer2 me-2" aria-hidden="true"></i>Dashboard
                                 </a>
                             </li>
                             <li>
                                 <a class="dropdown-item" href="<?= View::escape($link('/teach')) ?>">
-                                    <i class="bi bi-easel me-2"></i>Instructor Studio
+                                    <i class="bi bi-easel me-2" aria-hidden="true"></i>Instructor Studio
                                 </a>
                             </li>
                             <?php if ($userRole === 'admin'): ?>
                                 <li>
                                     <a class="dropdown-item" href="<?= View::escape($link('/admin')) ?>">
-                                        <i class="bi bi-shield-lock me-2"></i>Administration
+                                        <i class="bi bi-shield-lock me-2" aria-hidden="true"></i>Administration
                                     </a>
                                 </li>
                             <?php endif; ?>
@@ -127,7 +162,7 @@ if (is_string($userName) && $userName !== '') {
                                 <form method="post" action="<?= View::escape($link('/logout')) ?>" class="m-0">
                                     <?= Csrf::field() ?>
                                     <button class="dropdown-item text-danger" type="submit">
-                                        <i class="bi bi-box-arrow-right me-2"></i>Sign out
+                                        <i class="bi bi-box-arrow-right me-2" aria-hidden="true"></i>Sign out
                                     </button>
                                 </form>
                             </li>
@@ -140,7 +175,7 @@ if (is_string($userName) && $userName !== '') {
                         Sign in
                     </a>
                     <a class="btn btn-primary btn-sm lms-cta" href="<?= View::escape($link('/register')) ?>">
-                        <i class="bi bi-person-plus me-1"></i>Create account
+                        <i class="bi bi-person-plus me-1" aria-hidden="true"></i>Create account
                     </a>
 
                 <?php endif; ?>

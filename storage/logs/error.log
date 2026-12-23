@@ -52,3 +52,17 @@ Stack trace:
 #4 D:\xampp\htdocs\learning-management-system\src\Core\Router.php(50): App\Controllers\CourseController->catalog(Object(App\Core\Request))
 #5 D:\xampp\htdocs\learning-management-system\public\index.php(65): App\Core\Router->dispatch(Object(App\Core\Request))
 #6 {main}
+[23-Dec-2026 17:40:55 UTC] PDOException: SQLSTATE[42S22]: Column not found: 1054 Unknown column 'updated_at' in 'field list' in D:\xampp\htdocs\learning-management-system\src\Models\User.php:36
+Stack trace:
+#0 D:\xampp\htdocs\learning-management-system\src\Models\User.php(36): PDO->prepare('UPDATE users SE...')
+#1 D:\xampp\htdocs\learning-management-system\src\Controllers\ProfileController.php(53): App\Models\User::updateProfile(1, 'Ahmed Medhat')
+#2 D:\xampp\htdocs\learning-management-system\src\Core\Router.php(50): App\Controllers\ProfileController->update(Object(App\Core\Request))
+#3 D:\xampp\htdocs\learning-management-system\public\index.php(70): App\Core\Router->dispatch(Object(App\Core\Request))
+#4 {main}
+[23-Dec-2026 17:42:45 UTC] PDOException: SQLSTATE[42S22]: Column not found: 1054 Unknown column 'updated_at' in 'field list' in D:\xampp\htdocs\learning-management-system\src\Models\User.php:36
+Stack trace:
+#0 D:\xampp\htdocs\learning-management-system\src\Models\User.php(36): PDO->prepare('UPDATE users SE...')
+#1 D:\xampp\htdocs\learning-management-system\src\Controllers\ProfileController.php(53): App\Models\User::updateProfile(1, 'Ahmed Medhat')
+#2 D:\xampp\htdocs\learning-management-system\src\Core\Router.php(50): App\Controllers\ProfileController->update(Object(App\Core\Request))
+#3 D:\xampp\htdocs\learning-management-system\public\index.php(70): App\Core\Router->dispatch(Object(App\Core\Request))
+#4 {main}

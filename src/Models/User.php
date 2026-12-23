@@ -30,4 +30,29 @@ final class User extends Model
         ]);
         return (int) self::db()->lastInsertId();
     }
+
+    public static function updateProfile(int $userId, string $name): bool
+    {
+        $stmt = self::db()->prepare(
+            'UPDATE users SET name = :name, updated_at = NOW() WHERE id = :id'
+        );
+        return $stmt->execute(['name' => $name, 'id' => $userId]);
+    }
+
+    public static function updateAvatar(int $userId, ?string $filename): bool
+    {
+        $stmt = self::db()->prepare(
+            'UPDATE users SET avatar = :avatar, updated_at = NOW() WHERE id = :id'
+        );
+        return $stmt->execute(['avatar' => $filename, 'id' => $userId]);
+    }
+
+    public static function avatarUrl(?string $filename): ?string
+    {
+        if ($filename === null || $filename === '') {
+            return null;
+        }
+        return rtrim((string) \App\Core\App::config('app.url', ''), '/')
+            . '/uploads/avatars/' . rawurlencode($filename);
+    }
 }

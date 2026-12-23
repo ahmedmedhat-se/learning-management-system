@@ -6,6 +6,7 @@ use App\Core\Request;
 use App\Core\Router;
 use App\Controllers\AdminController;
 use App\Controllers\AuthController;
+use App\Controllers\ProfileController;
 use App\Controllers\CourseController;
 use App\Controllers\DashboardController;
 use App\Controllers\LessonController;
@@ -42,6 +43,10 @@ $router->post('/login', [AuthController::class, 'login']);
 $router->get('/register', [AuthController::class, 'showRegister']);
 $router->post('/register', [AuthController::class, 'register']);
 $router->post('/logout', [AuthController::class, 'logout'], [AuthMiddleware::class]);
+
+$router->get('/profile', [ProfileController::class, 'edit'], [AuthMiddleware::class]);
+$router->post('/profile', [ProfileController::class, 'update'], [AuthMiddleware::class, CsrfMiddleware::class]);
+$router->post('/profile/avatar/remove', [ProfileController::class, 'removeAvatar'], [AuthMiddleware::class, CsrfMiddleware::class]);
 
 $router->get('/dashboard', [DashboardController::class, 'index'], [AuthMiddleware::class]);
 
