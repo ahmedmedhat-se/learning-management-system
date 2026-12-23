@@ -9,6 +9,7 @@ final class Request
     private array $post;
     private array $server;
     private array $files;
+    private array $attributes = [];
 
     public function __construct()
     {
@@ -65,5 +66,20 @@ final class Request
     public function ip(): string
     {
         return $this->server['REMOTE_ADDR'] ?? '0.0.0.0';
+    }
+
+    public function setAttribute(string $key, mixed $value): void
+    {
+        $this->attributes[$key] = $value;
+    }
+
+    public function attribute(string $key, mixed $default = null): mixed
+    {
+        return $this->attributes[$key] ?? $default;
+    }
+
+    public function hasAttribute(string $key): bool
+    {
+        return array_key_exists($key, $this->attributes);
     }
 }

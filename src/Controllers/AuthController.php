@@ -5,9 +5,9 @@ namespace App\Controllers;
 
 use App\Core\Controller;
 use App\Core\Request;
+use App\Core\Role;
 use App\Core\Session;
 use App\Core\Validator;
-use App\Middleware\CsrfMiddleware;
 use App\Models\User;
 use App\Security\Hash;
 use App\Security\Sanitizer;
@@ -22,8 +22,6 @@ final class AuthController extends Controller
 
     public function login(Request $request): void
     {
-        (new CsrfMiddleware())->handle($request);
-
         $email = Sanitizer::email($request->input('email'));
         $password = (string) $request->input('password');
 
@@ -43,11 +41,22 @@ final class AuthController extends Controller
             $this->redirect('/login');
         }
 
+        $status = (string) ($user['status'] ?? Role::STATUS_PENDING);
+
+        if ($status === Role::STATUS_SUSPENDED) {
+            Flash::set('danger', 'Your account is suspended. Please contact an administrator.');
+            $this->redirect('/login');
+        }
+
         session_regenerate_id(true);
         Session::set('user_id', (int) $user['id']);
-        Session::set('user_name', $user['name']);
-        Session::set('user_role', $user['role']);
+        Session::set('user_name', (string) $user['name']);
+        Session::set('user_role', (string) ($user['role'] ?? Role::STUDENT));
+        Session::set('user_status', $status);
 
+        if ($status !== Role::STATUS_ACTIVE) {
+            $this->redirect('/pending');
+        }
         $this->redirect('/dashboard');
     }
 
@@ -58,8 +67,6 @@ final class AuthController extends Controller
 
     public function register(Request $request): void
     {
-        (new CsrfMiddleware())->handle($request);
-
         $data = [
             'name' => Sanitizer::string($request->input('name')),
             'email' => Sanitizer::email($request->input('email')),
@@ -67,12 +74,9 @@ final class AuthController extends Controller
         ];
 
         $validator = (new Validator($data))
-            ->required('name')
-            ->max('name', 120)
-            ->required('email')
-            ->email('email')
-            ->required('password')
-            ->min('password', 8);
+            ->required('name')->max('name', 120)
+            ->required('email')->email('email')
+            ->required('password')->min('password', 8);
 
         if ($validator->fails()) {
             Flash::set('danger', 'Please check your input.');
@@ -85,12 +89,48 @@ final class AuthController extends Controller
         }
 
         $userId = User::create($data);
+
         session_regenerate_id(true);
         Session::set('user_id', $userId);
         Session::set('user_name', $data['name']);
-        Session::set('user_role', 'student');
+        Session::set('user_role', Role::STUDENT);
+        Session::set('user_status', Role::STATUS_PENDING);
 
-        $this->redirect('/dashboard');
+        Flash::set('info', 'Your account is pending admin approval.');
+        $this->redirect('/pending');
+    }
+
+    public function pending(Request $request): void
+    {
+        $userId = (int) Session::get('user_id', 0);
+        if ($userId === 0) {
+            $this->redirect('/login');
+        }
+
+        $user = User::find($userId);
+        if (!$user) {
+            Session::destroy();
+            Flash::set('danger', 'Your session is no longer valid. Please sign in again.');
+            $this->redirect('/login');
+        }
+
+        $status = (string) ($user['status'] ?? Role::STATUS_PENDING);
+        Session::set('user_status', $status);
+        Session::set('user_role', (string) ($user['role'] ?? Role::STUDENT));
+
+        if ($status === Role::STATUS_ACTIVE) {
+            $this->redirect('/dashboard');
+        }
+
+        if ($status === Role::STATUS_SUSPENDED) {
+            $this->view('auth/suspended', ['title' => 'Account suspended']);
+            return;
+        }
+
+        $this->view('auth/pending', [
+            'title' => 'Awaiting approval',
+            'status' => $status,
+        ]);
     }
 
     public function logout(Request $request): void

@@ -1,13 +1,45 @@
 <?php
+declare(strict_types=1);
 
 use App\Core\App;
+use App\Core\Role;
+use App\Core\Session;
 use App\Core\View;
 use App\Security\Csrf;
 
-$appName = App::config('app.name', 'LMS');
-$appUrl = App::config('app.url', '');
+$appName = (string) App::config('app.name', 'LMS');
+$appUrl = rtrim((string) App::config('app.url', ''), '/');
 $pageTitle = $title ?? $appName;
 $pageContent = $content ?? '';
+$link = static fn(string $path): string => $appUrl . '/index.php?route=' . rawurlencode('/' . ltrim($path, '/'));
+
+$isLoggedIn = Session::get('user_id') !== null;
+$userRole = $isLoggedIn ? (string) Session::get('user_role', Role::STUDENT) : '';
+$userStatus = $isLoggedIn ? (string) Session::get('user_status', Role::STATUS_PENDING) : '';
+$isActive = $isLoggedIn && $userStatus === Role::STATUS_ACTIVE;
+
+$roleColumn = $isActive
+    ? Role::footerColumns($userRole)
+    : [
+        'heading' => 'Platform',
+        'items' => [
+            ['path' => '/courses', 'label' => 'Course catalog'],
+            ['path' => '/login', 'label' => 'Sign in'],
+            ['path' => '/register', 'label' => 'Create account'],
+        ],
+    ];
+
+$accountColumn = $isActive
+    ? Role::footerAccount($userRole)
+    : [
+        'heading' => 'Account',
+        'items' => [
+            ['path' => '/login', 'label' => 'Sign in'],
+            ['path' => '/register', 'label' => 'Create account'],
+        ],
+    ];
+
+$roleLabel = $isActive ? Role::label($userRole) : 'Guest';
 ?>
 <!DOCTYPE html>
 <html lang="en" data-bs-theme="light">
@@ -37,14 +69,14 @@ $pageContent = $content ?? '';
         <div class="container py-5">
             <div class="row g-4 align-items-start">
                 <div class="col-12 col-lg-4">
-                    <a class="lms-footer-brand" href="<?= View::escape($appUrl) ?>/index.php?route=/" aria-label="<?= View::escape($appName) ?> home">
+                    <a class="lms-footer-brand" href="<?= View::escape($link('/')) ?>" aria-label="<?= View::escape($appName) ?> home">
                         <span class="lms-footer-mark" aria-hidden="true">
                             <i class="bi bi-mortarboard-fill"></i>
                         </span>
                         <span><?= View::escape($appName) ?></span>
                     </a>
                     <p class="lms-footer-tagline">
-                        A secure, modern learning platform built with PHP 8, MySQL, and Bootstrap 5.
+                        A secure, modern learning platform for students, instructors, and administrators.
                     </p>
                     <div class="lms-footer-badges" aria-hidden="true">
                         <span class="lms-chip"><i class="bi bi-shield-check"></i>CSRF protected</span>
@@ -52,31 +84,64 @@ $pageContent = $content ?? '';
                     </div>
                 </div>
 
-                <div class="col-6 col-lg-2">
-                    <h2 class="lms-footer-heading">Platform</h2>
+                <div class="col-6 col-lg-3">
+                    <h2 class="lms-footer-heading"><?= View::escape($roleColumn['heading']) ?></h2>
                     <ul class="lms-footer-links">
-                        <li><a href="<?= View::escape($appUrl) ?>/index.php?route=/courses">Catalog</a></li>
-                        <li><a href="<?= View::escape($appUrl) ?>/index.php?route=/dashboard">Dashboard</a></li>
-                        <li><a href="<?= View::escape($appUrl) ?>/index.php?route=/teach">Instructor Studio</a></li>
+                        <?php foreach ($roleColumn['items'] as $item): ?>
+                            <li>
+                                <a href="<?= View::escape($link($item['path'])) ?>">
+                                    <?= View::escape($item['label']) ?>
+                                </a>
+                            </li>
+                        <?php endforeach; ?>
                     </ul>
                 </div>
 
                 <div class="col-6 col-lg-2">
-                    <h2 class="lms-footer-heading">Account</h2>
+                    <h2 class="lms-footer-heading"><?= View::escape($accountColumn['heading']) ?></h2>
                     <ul class="lms-footer-links">
-                        <li><a href="<?= View::escape($appUrl) ?>/index.php?route=/login">Sign in</a></li>
-                        <li><a href="<?= View::escape($appUrl) ?>/index.php?route=/register">Create account</a></li>
+                        <?php foreach ($accountColumn['items'] as $item): ?>
+                            <li>
+                                <?php if (($item['method'] ?? 'get') === 'post'): ?>
+                                    <form method="post" action="<?= View::escape($link($item['path'])) ?>" class="m-0">
+                                        <?= Csrf::field() ?>
+                                        <button type="submit" class="lms-footer-link-btn">
+                                            <?= View::escape($item['label']) ?>
+                                        </button>
+                                    </form>
+                                <?php else: ?>
+                                    <a href="<?= View::escape($link($item['path'])) ?>">
+                                        <?= View::escape($item['label']) ?>
+                                    </a>
+                                <?php endif; ?>
+                            </li>
+                        <?php endforeach; ?>
                     </ul>
                 </div>
 
-                <div class="col-12 col-lg-4">
-                    <h2 class="lms-footer-heading">Stack</h2>
-                    <ul class="lms-footer-stack">
-                        <li><i class="bi bi-filetype-php" aria-hidden="true"></i>PHP 8 · strict types</li>
-                        <li><i class="bi bi-database" aria-hidden="true"></i>MySQL · PDO prepared statements</li>
-                        <li><i class="bi bi-bootstrap" aria-hidden="true"></i>Bootstrap 5 · responsive UI</li>
-                        <li><i class="bi bi-shield-lock" aria-hidden="true"></i>Session · CSRF · output escaping</li>
-                    </ul>
+                <div class="col-12 col-lg-3">
+                    <h2 class="lms-footer-heading">Signed in as</h2>
+                    <?php if ($isLoggedIn): ?>
+                        <p class="lms-footer-role">
+                            <span class="lms-footer-role-badge lms-footer-role-badge-<?= View::escape($userRole) ?>">
+                                <i class="bi bi-<?= View::escape($userRole === 'admin' ? 'shield-lock' : ($userRole === 'instructor' ? 'easel' : 'mortarboard')) ?>" aria-hidden="true"></i>
+                                <?= View::escape($roleLabel) ?>
+                            </span>
+                        </p>
+                        <p class="lms-footer-role-copy">
+                            <?php if ($userRole === Role::ADMIN): ?>
+                                Manage users, approve pending accounts, and oversee the platform.
+                            <?php elseif ($userRole === Role::INSTRUCTOR): ?>
+                                Create courses, publish lessons, and build quizzes.
+                            <?php else: ?>
+                                Enroll in courses, take quizzes, and track your progress.
+                            <?php endif; ?>
+                        </p>
+                    <?php else: ?>
+                        <p class="lms-footer-role-copy">
+                            You are browsing as a guest. Sign in to enroll in courses and track your progress.
+                        </p>
+                    <?php endif; ?>
                 </div>
             </div>
 
@@ -86,7 +151,7 @@ $pageContent = $content ?? '';
                 <span>&copy; <?= date('Y') ?> <?= View::escape($appName) ?>. All rights reserved.</span>
                 <span class="lms-footer-meta">
                     <i class="bi bi-hdd-network" aria-hidden="true"></i>
-                    Running on <?= View::escape(PHP_OS_FAMILY) ?> · PHP <?= View::escape(PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION) ?>
+                    <?= View::escape(PHP_OS_FAMILY) ?> · PHP <?= View::escape(PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION) ?>
                 </span>
             </div>
         </div>

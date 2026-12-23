@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use App\Core\App;
+use App\Core\Role;
 use App\Core\Session;
 use App\Core\View;
 
@@ -9,6 +10,9 @@ $courses = $courses ?? [];
 $appUrl = rtrim((string) App::config('app.url', ''), '/');
 $link = static fn(string $path): string => $appUrl . '/index.php?route=' . rawurlencode('/' . ltrim($path, '/'));
 $isLoggedIn = is_string(Session::get('user_name')) && Session::get('user_name') !== '';
+$userRole = (string) Session::get('user_role', Role::STUDENT);
+$userStatus = (string) Session::get('user_status', Role::STATUS_PENDING);
+$canTeach = $isLoggedIn && $userStatus === Role::STATUS_ACTIVE && Role::canManageCourses($userRole);
 
 $query = isset($_GET['q']) && is_string($_GET['q']) ? trim($_GET['q']) : '';
 $category = isset($_GET['category']) && is_string($_GET['category']) ? trim($_GET['category']) : '';
@@ -38,13 +42,13 @@ sort($instructors);
         <h1 class="lms-catalog-title">Explore courses</h1>
         <p class="lms-catalog-copy">Published courses from instructors on the platform.</p>
     </div>
-    <?php if ($isLoggedIn): ?>
+    <?php if ($canTeach): ?>
         <a class="btn btn-primary" href="<?= View::escape($link('/teach')) ?>">
             <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>New course
         </a>
-    <?php else: ?>
+    <?php elseif (!$isLoggedIn): ?>
         <a class="btn btn-outline-primary" href="<?= View::escape($link('/login')) ?>">
-            <i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i>Sign in to teach
+            <i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i>Sign in
         </a>
     <?php endif; ?>
 </header>
@@ -96,7 +100,7 @@ sort($instructors);
         <i class="bi bi-journal-x" aria-hidden="true"></i>
         <h2 class="h5 fw-semibold mb-1">No published courses yet</h2>
         <p>When instructors publish a course, it appears here.</p>
-        <?php if ($isLoggedIn): ?>
+        <?php if ($canTeach): ?>
             <a class="btn btn-primary btn-sm" href="<?= View::escape($link('/teach')) ?>">
                 <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Create the first course
             </a>

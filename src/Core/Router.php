@@ -36,13 +36,23 @@ final class Router
             if ($route['method'] !== $method) {
                 continue;
             }
+
             $params = $this->match($route['path'], $path);
             if ($params === null) {
                 continue;
             }
 
             foreach ($route['middleware'] as $middleware) {
-                (new $middleware())->handle($request);
+                if (is_array($middleware)) {
+                    $class = $middleware[0] ?? null;
+                    $roles = $middleware[1] ?? [];
+                    if (is_string($class) && class_exists($class)) {
+                        $request->setAttribute('_roles', is_array($roles) ? $roles : [$roles]);
+                        (new $class())->handle($request);
+                    }
+                } elseif (is_string($middleware) && class_exists($middleware)) {
+                    (new $middleware())->handle($request);
+                }
             }
 
             [$controllerClass, $action] = $route['handler'];
@@ -52,7 +62,11 @@ final class Router
         }
 
         http_response_code(404);
-        View::render('errors/404', ['title' => 'Not Found']);
+        View::render('errors/error', [
+            'title' => 'Not Found',
+            'code' => 404,
+            'message' => 'The page you requested does not exist.',
+        ]);
     }
 
     private function normalize(string $path): string

@@ -500,7 +500,7 @@ small,
   height: 2rem;
   border-radius: 0.55rem;
   background: linear-gradient(135deg, var(--lms-brand), var(--lms-accent));
-  color: var(--lms-text-inverse);
+  color: #fff;
   font-size: 1rem;
   box-shadow: 0 6px 16px rgba(79, 70, 229, 0.35);
 }
@@ -553,16 +553,24 @@ small,
   gap: 0.45rem;
 }
 
-.lms-footer-links a {
+.lms-footer-links a,
+.lms-footer-link-btn {
   position: relative;
   color: var(--lms-text-muted);
   font-size: 0.9rem;
   text-decoration: none;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
   transition: color var(--lms-duration-fast) var(--lms-ease),
     padding-left var(--lms-duration-fast) var(--lms-ease);
 }
 
-.lms-footer-links a::before {
+.lms-footer-links a::before,
+.lms-footer-link-btn::before {
   content: "";
   position: absolute;
   left: 0;
@@ -575,38 +583,54 @@ small,
 }
 
 .lms-footer-links a:hover,
-.lms-footer-links a:focus-visible {
+.lms-footer-links a:focus-visible,
+.lms-footer-link-btn:hover,
+.lms-footer-link-btn:focus-visible {
   color: var(--lms-brand);
   padding-left: 0.9rem;
 }
 
 .lms-footer-links a:hover::before,
-.lms-footer-links a:focus-visible::before {
+.lms-footer-links a:focus-visible::before,
+.lms-footer-link-btn:hover::before,
+.lms-footer-link-btn:focus-visible::before {
   width: 0.6rem;
 }
 
-.lms-footer-stack {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: grid;
-  gap: 0.55rem;
+.lms-footer-role {
+  margin: 0 0 0.65rem;
 }
 
-.lms-footer-stack li {
-  display: flex;
+.lms-footer-role-badge {
+  display: inline-flex;
   align-items: center;
-  gap: 0.55rem;
-  font-size: 0.88rem;
-  color: var(--lms-text-muted);
+  gap: 0.4rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--lms-radius-pill);
+  font-size: 0.8rem;
+  font-weight: 600;
 }
 
-.lms-footer-stack i {
-  color: var(--lms-brand);
-  font-size: 1rem;
-  width: 1.1rem;
-  text-align: center;
-  flex-shrink: 0;
+.lms-footer-role-badge-student {
+  background: rgba(14, 165, 233, 0.12);
+  color: #075985;
+}
+
+.lms-footer-role-badge-instructor {
+  background: rgba(79, 70, 229, 0.12);
+  color: var(--lms-brand-700);
+}
+
+.lms-footer-role-badge-admin {
+  background: rgba(220, 38, 38, 0.12);
+  color: #991b1b;
+}
+
+.lms-footer-role-copy {
+  font-size: 0.85rem;
+  line-height: 1.55;
+  color: var(--lms-text-muted);
+  margin: 0;
 }
 
 .lms-footer-divider {
@@ -639,10 +663,6 @@ small,
   .lms-footer-bottom {
     flex-direction: column;
     text-align: center;
-  }
-
-  .lms-footer-stack li {
-    font-size: 0.85rem;
   }
 }
 
@@ -2244,4 +2264,478 @@ legend {
     font-size: 0.8em;
     color: #64748b;
   }
+}
+
+/* ---------- Pending approval ---------- */
+
+.lms-pending {
+  max-width: 30rem;
+  margin: 3rem auto;
+  text-align: center;
+  padding: 2.5rem 1.5rem;
+  background: var(--lms-surface);
+  border: 1px solid var(--lms-border);
+  border-radius: var(--lms-radius-lg);
+  box-shadow: var(--lms-shadow-lg);
+}
+
+.lms-pending-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 4rem;
+  height: 4rem;
+  border-radius: var(--lms-radius-pill);
+  background: var(--lms-warning-soft);
+  color: var(--lms-warning);
+  font-size: 1.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.lms-pending-title {
+  font-size: 1.4rem;
+  font-weight: 700;
+  margin: 0 0 0.5rem;
+}
+
+.lms-pending-copy {
+  font-size: 0.95rem;
+  color: var(--lms-text-muted);
+  margin: 0 0 1.5rem;
+  line-height: 1.6;
+}
+
+.lms-pending-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.5rem;
+  text-align: left;
+  max-width: 20rem;
+  margin-inline: auto;
+}
+
+.lms-pending-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  color: var(--lms-text-muted);
+}
+
+.lms-pending-list i {
+  color: var(--lms-brand);
+}
+
+/* ---------- Admin ---------- */
+
+.lms-admin-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.lms-admin-eyebrow {
+  margin: 0 0 0.2rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--lms-brand);
+}
+
+.lms-admin-title {
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.lms-admin-alert {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: var(--lms-radius-pill);
+  background: var(--lms-warning-soft);
+  color: #92400e;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.lms-admin-alert i {
+  color: var(--lms-warning);
+}
+
+.lms-admin-tabs {
+  display: flex;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--lms-border);
+  overflow-x: auto;
+}
+
+.lms-admin-tab {
+  padding: 0.55rem 0.95rem;
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--lms-text-muted);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  white-space: nowrap;
+  transition: color var(--lms-duration-fast) var(--lms-ease),
+    border-color var(--lms-duration-fast) var(--lms-ease);
+}
+
+.lms-admin-tab:hover {
+  color: var(--lms-text);
+}
+
+.lms-admin-tab.active {
+  color: var(--lms-brand);
+  border-bottom-color: var(--lms-brand);
+}
+
+.lms-admin-avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--lms-radius-pill);
+  background: linear-gradient(135deg, #6366f1, #0ea5e9);
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.lms-admin-inline-form {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+}
+
+.lms-select-sm {
+  padding: 0.3rem 0.5rem;
+  font-size: 0.82rem;
+  width: auto;
+  min-width: 7rem;
+}
+
+.lms-status-suspended {
+  color: #991b1b;
+  background: var(--lms-danger-soft);
+  border-color: rgba(220, 38, 38, 0.25);
+}
+
+.lms-status-suspended .lms-status-dot {
+  background: var(--lms-danger);
+  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.25);
+}
+
+/* ---------- Status pages (pending / suspended) ---------- */
+
+.lms-statuspage {
+  max-width: 32rem;
+  margin: 2.5rem auto;
+  padding: 2.5rem 1.75rem;
+  background: var(--lms-surface);
+  border: 1px solid var(--lms-border);
+  border-radius: var(--lms-radius-lg);
+  box-shadow: var(--lms-shadow-lg);
+  text-align: center;
+}
+
+@media (min-width: 768px) {
+  .lms-statuspage {
+    padding: 3rem 2.5rem;
+  }
+}
+
+.lms-statuspage-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 4rem;
+  height: 4rem;
+  border-radius: var(--lms-radius-pill);
+  font-size: 1.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.lms-statuspage-icon-pending {
+  background: var(--lms-warning-soft);
+  color: var(--lms-warning);
+}
+
+.lms-statuspage-icon-suspended {
+  background: var(--lms-danger-soft);
+  color: var(--lms-danger);
+}
+
+.lms-statuspage-eyebrow {
+  margin: 0 0 0.35rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--lms-text-muted);
+}
+
+.lms-statuspage-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  margin: 0 0 0.6rem;
+}
+
+.lms-statuspage-copy {
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: var(--lms-text-muted);
+  margin: 0 0 1.75rem;
+}
+
+.lms-statuspage-steps {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1.75rem;
+  display: grid;
+  gap: 0.85rem;
+  text-align: left;
+  max-width: 22rem;
+  margin-inline: auto;
+}
+
+.lms-statuspage-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--lms-border);
+  border-radius: var(--lms-radius);
+  background: var(--lms-surface-muted);
+  opacity: 0.75;
+}
+
+.lms-statuspage-step-done,
+.lms-statuspage-step-current {
+  opacity: 1;
+  background: var(--lms-surface);
+}
+
+.lms-statuspage-step-done {
+  border-color: rgba(22, 163, 74, 0.25);
+}
+
+.lms-statuspage-step-done .lms-statuspage-step-dot {
+  background: var(--lms-success);
+  color: #fff;
+}
+
+.lms-statuspage-step-current {
+  border-color: rgba(217, 119, 6, 0.25);
+  box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.08);
+}
+
+.lms-statuspage-step-current .lms-statuspage-step-dot {
+  background: var(--lms-warning);
+  color: #fff;
+  animation: lms-pulse 2s ease-in-out infinite;
+}
+
+@keyframes lms-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(217, 119, 6, 0.4); }
+  50% { box-shadow: 0 0 0 6px rgba(217, 119, 6, 0); }
+}
+
+.lms-statuspage-step-dot {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: var(--lms-radius-pill);
+  background: var(--lms-surface-sunken);
+  color: var(--lms-text-muted);
+  font-size: 0.85rem;
+  flex-shrink: 0;
+}
+
+.lms-statuspage-step-title {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--lms-text);
+  margin-bottom: 0.15rem;
+}
+
+.lms-statuspage-step-copy {
+  font-size: 0.82rem;
+  color: var(--lms-text-muted);
+}
+
+.lms-statuspage-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  justify-content: center;
+}
+
+.lms-statuspage-alert {
+  text-align: left;
+  font-size: 0.88rem;
+  margin-bottom: 1.75rem;
+}
+
+/* ---------- Admin users ---------- */
+
+.lms-admin-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.lms-admin-eyebrow {
+  margin: 0 0 0.2rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--lms-brand);
+}
+
+.lms-admin-title {
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.lms-admin-alert {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: var(--lms-radius-pill);
+  background: var(--lms-warning-soft);
+  color: #92400e;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color var(--lms-duration-fast) var(--lms-ease);
+}
+
+.lms-admin-alert:hover {
+  background: rgba(217, 119, 6, 0.18);
+  color: #92400e;
+}
+
+.lms-admin-alert i {
+  color: var(--lms-warning);
+}
+
+.lms-admin-tabs {
+  display: flex;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--lms-border);
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.lms-admin-tab {
+  padding: 0.55rem 0.95rem;
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--lms-text-muted);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  white-space: nowrap;
+  transition: color var(--lms-duration-fast) var(--lms-ease),
+    border-color var(--lms-duration-fast) var(--lms-ease);
+}
+
+.lms-admin-tab:hover {
+  color: var(--lms-text);
+}
+
+.lms-admin-tab.active {
+  color: var(--lms-brand);
+  border-bottom-color: var(--lms-brand);
+}
+
+.lms-admin-avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--lms-radius-pill);
+  background: linear-gradient(135deg, #6366f1, #0ea5e9);
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.lms-admin-inline-form {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+}
+
+.lms-select-sm {
+  padding: 0.3rem 0.5rem;
+  font-size: 0.82rem;
+  width: auto;
+  min-width: 7rem;
+}
+
+.lms-status-suspended {
+  color: #991b1b;
+  background: var(--lms-danger-soft);
+  border-color: rgba(220, 38, 38, 0.25);
+}
+
+.lms-status-suspended .lms-status-dot {
+  background: var(--lms-danger);
+  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.25);
+}
+
+.lms-admin-alert-info {
+  background: var(--lms-info-soft);
+  color: #075985;
+}
+
+.lms-admin-alert-info i {
+  color: var(--lms-info);
+}
+
+.lms-admin-section {
+  margin-bottom: 2.5rem;
+}
+
+.lms-admin-section-title {
+  font-size: 1rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--lms-text-muted);
+  margin: 0 0 1rem;
+}
+
+.lms-admin-alert-info {
+  background: var(--lms-info-soft);
+  color: #075985;
+}
+
+.lms-admin-alert-info i {
+  color: var(--lms-info);
 }

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use App\Core\App;
 use App\Core\Request;
+use App\Core\Role;
 use App\Core\Session;
 use App\Core\View;
 use App\Models\User;
@@ -11,7 +12,8 @@ use App\Security\Csrf;
 $appUrl = rtrim((string) App::config('app.url', ''), '/');
 $appName = (string) App::config('app.name', 'LMS');
 $userName = Session::get('user_name');
-$userRole = Session::get('user_role');
+$userRole = (string) Session::get('user_role', Role::STUDENT);
+$userStatus = (string) Session::get('user_status', Role::STATUS_PENDING);
 $currentPath = (new Request())->path();
 
 $user = [];
@@ -41,6 +43,9 @@ $isActive = static function (string $path) use ($currentPath): bool {
 };
 
 $isLoggedIn = is_string($userName) && $userName !== '';
+$isActiveAccount = $userStatus === Role::STATUS_ACTIVE;
+$navItems = $isActiveAccount ? Role::navItems($userRole) : [];
+$dropdownItems = $isActiveAccount ? Role::dropdownItems($userRole) : [];
 ?>
 <nav class="navbar navbar-expand-lg navbar-dark lms-navbar sticky-top" aria-label="Primary navigation">
     <div class="container">
@@ -60,38 +65,25 @@ $isLoggedIn = is_string($userName) && $userName !== '';
 
         <div class="collapse navbar-collapse" id="mainNav">
             <ul class="navbar-nav me-auto mb-2 mb-lg-0 lms-nav">
-                <li class="nav-item">
-                    <a class="nav-link<?= $isActive('/courses') ? ' active' : '' ?>"
-                       href="<?= View::escape($link('/courses')) ?>"
-                       <?= $isActive('/courses') ? 'aria-current="page"' : '' ?>>
-                        <i class="bi bi-collection me-1 d-lg-none" aria-hidden="true"></i>Catalog
-                    </a>
-                </li>
-
-                <?php if ($isLoggedIn): ?>
+                <?php if (empty($navItems)): ?>
                     <li class="nav-item">
-                        <a class="nav-link<?= $isActive('/dashboard') ? ' active' : '' ?>"
-                           href="<?= View::escape($link('/dashboard')) ?>"
-                           <?= $isActive('/dashboard') ? 'aria-current="page"' : '' ?>>
-                            <i class="bi bi-speedometer2 me-1 d-lg-none" aria-hidden="true"></i>Dashboard
+                        <a class="nav-link<?= $isActive('/courses') ? ' active' : '' ?>"
+                           href="<?= View::escape($link('/courses')) ?>"
+                           <?= $isActive('/courses') ? 'aria-current="page"' : '' ?>>
+                            <i class="bi bi-collection me-1 d-lg-none" aria-hidden="true"></i>Catalog
                         </a>
                     </li>
-                    <li class="nav-item">
-                        <a class="nav-link<?= $isActive('/teach') ? ' active' : '' ?>"
-                           href="<?= View::escape($link('/teach')) ?>"
-                           <?= $isActive('/teach') ? 'aria-current="page"' : '' ?>>
-                            <i class="bi bi-easel me-1 d-lg-none" aria-hidden="true"></i>Instructor Studio
-                        </a>
-                    </li>
-                    <?php if ($userRole === 'admin'): ?>
+                <?php else: ?>
+                    <?php foreach ($navItems as $item): ?>
                         <li class="nav-item">
-                            <a class="nav-link<?= $isActive('/admin') ? ' active' : '' ?>"
-                               href="<?= View::escape($link('/admin')) ?>"
-                               <?= $isActive('/admin') ? 'aria-current="page"' : '' ?>>
-                                <i class="bi bi-shield-lock me-1 d-lg-none" aria-hidden="true"></i>Admin
+                            <a class="nav-link<?= $isActive($item['path']) ? ' active' : '' ?>"
+                               href="<?= View::escape($link($item['path'])) ?>"
+                               <?= $isActive($item['path']) ? 'aria-current="page"' : '' ?>>
+                                <i class="bi bi-<?= View::escape($item['icon']) ?> me-1 d-lg-none" aria-hidden="true"></i>
+                                <?= View::escape($item['label']) ?>
                             </a>
                         </li>
-                    <?php endif; ?>
+                    <?php endforeach; ?>
                 <?php endif; ?>
             </ul>
 
@@ -128,35 +120,39 @@ $isLoggedIn = is_string($userName) && $userName !== '';
                                     <?php endif; ?>
                                     <div class="min-w-0">
                                         <div class="fw-semibold text-truncate"><?= View::escape($userName) ?></div>
-                                        <div class="small text-body-secondary text-capitalize">
-                                            <?= View::escape((string) ($userRole ?? 'member')) ?>
+                                        <div class="small text-body-secondary">
+                                            <span class="text-capitalize"><?= View::escape(Role::label($userRole)) ?></span>
+                                            <?php if (!$isActiveAccount): ?>
+                                                · <span class="text-warning"><?= View::escape(ucfirst($userStatus)) ?></span>
+                                            <?php endif; ?>
                                         </div>
                                     </div>
                                 </div>
                             </li>
                             <li><hr class="dropdown-divider"></li>
-                            <li>
-                                <a class="dropdown-item" href="<?= View::escape($link('/profile')) ?>">
-                                    <i class="bi bi-person-circle me-2" aria-hidden="true"></i>My profile
-                                </a>
-                            </li>
-                            <li>
-                                <a class="dropdown-item" href="<?= View::escape($link('/dashboard')) ?>">
-                                    <i class="bi bi-speedometer2 me-2" aria-hidden="true"></i>Dashboard
-                                </a>
-                            </li>
-                            <li>
-                                <a class="dropdown-item" href="<?= View::escape($link('/teach')) ?>">
-                                    <i class="bi bi-easel me-2" aria-hidden="true"></i>Instructor Studio
-                                </a>
-                            </li>
-                            <?php if ($userRole === 'admin'): ?>
+
+                            <?php if ($isActiveAccount): ?>
+                                <?php foreach ($dropdownItems as $item): ?>
+                                    <li>
+                                        <a class="dropdown-item" href="<?= View::escape($link($item['path'])) ?>">
+                                            <i class="bi bi-<?= View::escape($item['icon']) ?> me-2" aria-hidden="true"></i>
+                                            <?= View::escape($item['label']) ?>
+                                        </a>
+                                    </li>
+                                <?php endforeach; ?>
+                            <?php else: ?>
                                 <li>
-                                    <a class="dropdown-item" href="<?= View::escape($link('/admin')) ?>">
-                                        <i class="bi bi-shield-lock me-2" aria-hidden="true"></i>Administration
+                                    <a class="dropdown-item" href="<?= View::escape($link('/profile')) ?>">
+                                        <i class="bi bi-person-circle me-2" aria-hidden="true"></i>My profile
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item" href="<?= View::escape($link('/pending')) ?>">
+                                        <i class="bi bi-hourglass-split me-2" aria-hidden="true"></i>Approval status
                                     </a>
                                 </li>
                             <?php endif; ?>
+
                             <li><hr class="dropdown-divider"></li>
                             <li>
                                 <form method="post" action="<?= View::escape($link('/logout')) ?>" class="m-0">

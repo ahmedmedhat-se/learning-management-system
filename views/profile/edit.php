@@ -7,11 +7,13 @@ use App\Security\Csrf;
 
 $user = $user ?? [];
 $avatarUrl = $avatarUrl ?? null;
+$pendingName = isset($pendingName) && is_string($pendingName) ? $pendingName : '';
 $appUrl = rtrim((string) App::config('app.url', ''), '/');
 $link = static fn(string $path): string => $appUrl . '/index.php?route=' . rawurlencode('/' . ltrim($path, '/'));
 $name = (string) ($user['name'] ?? '');
 $email = (string) ($user['email'] ?? '');
 $role = (string) ($user['role'] ?? 'student');
+$roleLabel = ucfirst($role);
 
 $initials = '?';
 $parts = preg_split('/\s+/', trim($name)) ?: [];
@@ -32,13 +34,25 @@ $initials = mb_strtoupper($first . $last) ?: '?';
             </div>
             <h1 id="profile-identity" class="lms-profile-name"><?= View::escape($name) ?></h1>
             <p class="lms-profile-meta">
-                <span class="lms-chip"><i class="bi bi-person-badge"></i><?= View::escape(ucfirst($role)) ?></span>
+                <span class="lms-chip"><i class="bi bi-person-badge"></i><?= View::escape($roleLabel) ?></span>
                 <span class="lms-chip"><i class="bi bi-envelope"></i><?= View::escape($email) ?></span>
             </p>
         </div>
     </section>
 
     <section class="lms-profile-forms">
+
+        <?php if ($pendingName !== ''): ?>
+            <div class="alert alert-warning d-flex align-items-start gap-2" role="status">
+                <i class="bi bi-hourglass-split mt-1" aria-hidden="true"></i>
+                <div>
+                    <strong>Name change pending approval.</strong><br>
+                    You requested to change your name to <strong><?= View::escape($pendingName) ?></strong>.
+                    An administrator will review it shortly.
+                </div>
+            </div>
+        <?php endif; ?>
+
         <div class="lms-panel">
             <h2 class="lms-panel-title">Edit profile</h2>
             <form method="post" action="<?= View::escape($link('/profile')) ?>" enctype="multipart/form-data" class="lms-form-stack">
@@ -52,7 +66,13 @@ $initials = mb_strtoupper($first . $last) ?: '?';
                                value="<?= View::escape($name) ?>" required maxlength="120"
                                autocomplete="name">
                     </div>
-                    <p class="lms-hint">Displayed across the app and on quiz attempts.</p>
+                    <p class="lms-hint">
+                        <?php if ($role === 'admin'): ?>
+                            Displayed across the app. Changes take effect immediately.
+                        <?php else: ?>
+                            Name changes require admin approval. Your current name stays visible until approved.
+                        <?php endif; ?>
+                    </p>
                 </div>
 
                 <div class="lms-field">

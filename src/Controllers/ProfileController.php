@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Core\App;
 use App\Core\Controller;
 use App\Core\Request;
 use App\Core\Session;
@@ -33,14 +34,22 @@ final class ProfileController extends Controller
             'title' => 'My profile',
             'user' => $user,
             'avatarUrl' => User::avatarUrl($user['avatar'] ?? null),
+            'pendingName' => (string) ($user['pending_name'] ?? ''),
         ]);
     }
 
     public function update(Request $request): void
     {
         $userId = (int) Session::get('user_id');
+        $user = User::find($userId);
+        if (!$user) {
+            $this->redirect('/login');
+        }
 
         $name = Sanitizer::string($request->input('name'));
+        $currentName = (string) ($user['name'] ?? '');
+        $role = (string) Session::get('user_role', 'student');
+
         $validator = (new Validator(['name' => $name]))
             ->required('name')
             ->max('name', 120);
@@ -50,16 +59,30 @@ final class ProfileController extends Controller
             $this->redirect('/profile');
         }
 
-        User::updateProfile($userId, $name);
-        Session::set('user_name', $name);
+        $nameChanged = $name !== $currentName;
+        $flashMessage = null;
+
+        if ($nameChanged) {
+            if ($role === 'admin') {
+                $stmt = \App\Core\Database::connection()->prepare(
+                    'UPDATE users SET name = :name, updated_at = NOW() WHERE id = :id'
+                );
+                $stmt->execute(['name' => $name, 'id' => $userId]);
+                Session::set('user_name', $name);
+                $flashMessage = 'Profile updated.';
+            } else {
+                User::requestNameChange($userId, $name);
+                $flashMessage = 'Your name change is pending admin approval.';
+            }
+        }
 
         $avatarResult = $this->handleAvatarUpload($userId);
         if ($avatarResult === false) {
-            Flash::set('warning', 'Name updated, but the avatar upload failed.');
+            Flash::set('warning', 'Avatar upload failed.');
             $this->redirect('/profile');
         }
 
-        Flash::set('success', 'Profile updated.');
+        Flash::set('success', $flashMessage ?? 'Profile updated.');
         $this->redirect('/profile');
     }
 
@@ -131,6 +154,6 @@ final class ProfileController extends Controller
 
     private function avatarDir(): string
     {
-        return \App\Core\App::basePath('public/uploads/avatars');
+        return App::basePath('public/uploads/avatars');
     }
 }
