@@ -12,7 +12,9 @@ abstract class Controller
 
     protected function redirect(string $path): never
     {
-        Response::redirect(App::config('app.url') . $path);
+        $base = rtrim(App::config('app.url'), '/');
+        $path = '/' . ltrim($path, '/');
+        Response::redirect($base . '/index.php?route=' . $path);
     }
 
     protected function back(): never

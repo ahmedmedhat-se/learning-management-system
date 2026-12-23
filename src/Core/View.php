@@ -13,11 +13,17 @@ final class View
             exit('View not found.');
         }
 
-        extract($data, EXTR_SKIP);
+        $data['title'] = $data['title'] ?? App::config('app.name', 'LMS');
+
         $content = self::capture($viewFile, $data);
 
         $layout = App::basePath('views/layouts/app.php');
         if (is_file($layout)) {
+            $layoutData = [
+                'title' => $data['title'],
+                'content' => $content,
+            ];
+            extract($layoutData, EXTR_SKIP);
             require $layout;
         } else {
             echo $content;
@@ -35,5 +41,10 @@ final class View
     public static function escape(mixed $value): string
     {
         return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    }
+
+    public static function e(mixed $value): string
+    {
+        return self::escape($value);
     }
 }

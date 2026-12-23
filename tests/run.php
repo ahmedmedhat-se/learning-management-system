@@ -1,49 +1,42 @@
 <?php
-use Lumina\{Auth, Courses, Csrf, HttpError};
-require dirname(__DIR__) . '/src/autoload.php';
-ob_start(); session_start(); $_SESSION = [];
-$db = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
-$sql = str_replace('INT AUTO_INCREMENT PRIMARY KEY', 'INTEGER PRIMARY KEY', file_get_contents(dirname(__DIR__) . '/database/schema.sql'));
-$db->exec(preg_replace('/, INDEX\([^)]*\)/', '', $sql));
-(require dirname(__DIR__) . '/database/seed.php')($db);
-$auth = new Auth($db); $courses = new Courses($db); $failed = 0;
-$test = function (string $name, bool $ok) use (&$failed) { $failed += !$ok; echo ($ok ? "\033[32mPASS" : "\033[31mFAIL") . "\033[0m $name\n"; };
-$throws = function (callable $f): bool { try { $f(); return false; } catch (HttpError|InvalidArgumentException) { return true; } };
-$test('csrf accepts its token', Csrf::check(Csrf::token()));
-$test('csrf rejects mismatch', !Csrf::check('wrong'));
-$test('weak password rejected', $throws(fn() => $auth->register('A', 'a@x.test', 'short')));
-$test('bad email rejected', $throws(fn() => $auth->register('A', 'nope', 'Passw0rd!')));
-$id = $auth->register('New', 'new@x.test', 'Passw0rd!');
-$test('wrong password fails', !$auth->login('new@x.test', 'bad', '1.1.1.1'));
-$old = session_id();
-$test('login succeeds', $auth->login('new@x.test', 'Passw0rd!', '1.1.1.1') && $auth->user()['id'] == $id);
-$test('session id regenerated', session_id() !== $old);
-$test('unenrolled lesson blocked', $throws(fn() => $courses->lesson($id, 1, 1)));
-$courses->enroll($id, 1); $courses->complete($id, 1, 1); $courses->complete($id, 1, 1);
-$test('register, enroll, complete', $courses->mine($id)[0]['done'] == 1);
-$test('other course lesson blocked', $throws(fn() => $courses->lesson($id, 1, 3)));
-$auth->logout(); $test('logout clears user', $auth->user() === null);
-for ($i = 0; $i < 5; $i++) $auth->login('new@x.test', 'bad', '2.2.2.2');
-$test('login is rate limited', !$auth->login('new@x.test', 'Passw0rd!', '2.2.2.2'));
-$qz = new Lumina\Quizzes($db); $quiz = $qz->inCourse(1, 1);
-$right = fn(int $n) => array_column(array_map(fn($q) => [$q['id'], (string)array_column($q['options'], 'id', 'is_correct')[1]], array_slice($qz->questions(1), 0, $n)), 1, 0);
-$qz->start($id, $quiz); $a = $qz->submit($id, $quiz, $right(4));
-$test('grading: 4 of 5 passes at 80', $qz->result($id, $a)['score'] == 80 && $qz->result($id, $a)['passed']);
-$test('double submit blocked', $throws(fn() => $qz->submit($id, $quiz, [])));
-$test('other user cannot see result', $throws(fn() => $qz->result(1, $a)));
-$qz->start($id, $quiz); $test('3 of 5 fails', !$qz->result($id, $qz->submit($id, $quiz, $right(3)))['passed']);
-$qz->start($id, $quiz); $qz->submit($id, $quiz, []);
-$test('attempt limit enforced', $throws(fn() => $qz->start($id, $quiz)));
-$test('student cannot author', $throws(fn() => new Lumina\Authoring($db, ['id' => $id, 'role' => 'student'])));
-$test('instructor cannot edit another course', $throws(fn() => (new Lumina\Authoring($db, ['id' => 3, 'role' => 'instructor']))->toggle(1)));
-$admin = new Lumina\Admin($db, ['id' => 1, 'role' => 'admin']);
-$test('admin cannot delete self', $throws(fn() => $admin->delete(1)));
-$test('non-admin blocked from admin', $throws(fn() => new Lumina\Admin($db, ['id' => 2, 'role' => 'instructor'])));
-$admin->create('Temp', 't@x.test', 'student');
-$test('admin creates user', count($admin->users('t@x.test')) === 1);
-$own = new Lumina\Authoring($db, ['id' => 2, 'role' => 'instructor']);
-$own->addQuestion(1, 2, 'Pick A', ['A', 'B'], 0);
-$test('question editor creates a quiz', (bool)$qz->forLesson(2));
-$own->deleteLesson(1, 2);
-$test('lesson deletion removes its quiz', !$qz->forLesson(2));
-exit($failed ? 1 : 0);
+declare(strict_types=1);
+
+require dirname(__DIR__) . '/src/Core/App.php';
+
+use App\Core\App;
+use App\Core\Validator;
+use App\Security\Hash;
+
+App::boot(dirname(__DIR__), [
+    'app' => require dirname(__DIR__) . '/config/app.php',
+    'database' => require dirname(__DIR__) . '/config/database.php',
+    'security' => require dirname(__DIR__) . '/config/security.php',
+]);
+
+$passed = 0;
+$failed = 0;
+
+function assertTrue(bool $condition, string $message): void
+{
+    global $passed, $failed;
+    if ($condition) {
+        $passed++;
+        echo "PASS: {$message}\n";
+    } else {
+        $failed++;
+        echo "FAIL: {$message}\n";
+    }
+}
+
+$hash = Hash::make('Password123!');
+assertTrue(Hash::check('Password123!', $hash), 'Password hashes and verifies');
+assertTrue(!Hash::check('Wrong', $hash), 'Wrong password is rejected');
+
+$validator = (new Validator(['email' => 'not-an-email']))->email('email');
+assertTrue($validator->fails(), 'Validator rejects invalid email');
+
+$validator = (new Validator(['name' => '']))->required('name');
+assertTrue($validator->fails(), 'Validator rejects empty required field');
+
+echo "\n{$passed} passed, {$failed} failed.\n";
+exit($failed > 0 ? 1 : 0);

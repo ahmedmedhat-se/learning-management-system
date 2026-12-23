@@ -1,0 +1,54 @@
+[23-Dec-2026 17:10:34 UTC] ErrorException: Undefined array key "driver" in D:\xampp\htdocs\learning-management-system\src\Core\Database.php:19
+Stack trace:
+#0 D:\xampp\htdocs\learning-management-system\src\Core\Database.php(19): App\Core\App::App\Core\{closure}(2, 'Undefined array...', 'D:\\xampp\\htdocs...', 19)
+#1 D:\xampp\htdocs\learning-management-system\src\Core\Model.php(12): App\Core\Database::connection()
+#2 D:\xampp\htdocs\learning-management-system\src\Models\Course.php(14): App\Core\Model::db()
+#3 D:\xampp\htdocs\learning-management-system\src\Controllers\CourseController.php(20): App\Models\Course::published()
+#4 D:\xampp\htdocs\learning-management-system\src\Core\Router.php(50): App\Controllers\CourseController->catalog(Object(App\Core\Request))
+#5 D:\xampp\htdocs\learning-management-system\public\index.php(65): App\Core\Router->dispatch(Object(App\Core\Request))
+#6 {main}
+[23-Dec-2026 17:12:36 UTC] ErrorException: Undefined array key "driver" in D:\xampp\htdocs\learning-management-system\src\Core\Database.php:19
+Stack trace:
+#0 D:\xampp\htdocs\learning-management-system\src\Core\Database.php(19): App\Core\App::App\Core\{closure}(2, 'Undefined array...', 'D:\\xampp\\htdocs...', 19)
+#1 D:\xampp\htdocs\learning-management-system\src\Core\Model.php(12): App\Core\Database::connection()
+#2 D:\xampp\htdocs\learning-management-system\src\Models\Course.php(14): App\Core\Model::db()
+#3 D:\xampp\htdocs\learning-management-system\src\Controllers\CourseController.php(20): App\Models\Course::published()
+#4 D:\xampp\htdocs\learning-management-system\src\Core\Router.php(50): App\Controllers\CourseController->catalog(Object(App\Core\Request))
+#5 D:\xampp\htdocs\learning-management-system\public\index.php(65): App\Core\Router->dispatch(Object(App\Core\Request))
+#6 {main}
+[23-Dec-2026 17:12:37 UTC] ErrorException: Undefined array key "driver" in D:\xampp\htdocs\learning-management-system\src\Core\Database.php:19
+Stack trace:
+#0 D:\xampp\htdocs\learning-management-system\src\Core\Database.php(19): App\Core\App::App\Core\{closure}(2, 'Undefined array...', 'D:\\xampp\\htdocs...', 19)
+#1 D:\xampp\htdocs\learning-management-system\src\Core\Model.php(12): App\Core\Database::connection()
+#2 D:\xampp\htdocs\learning-management-system\src\Models\Course.php(14): App\Core\Model::db()
+#3 D:\xampp\htdocs\learning-management-system\src\Controllers\CourseController.php(20): App\Models\Course::published()
+#4 D:\xampp\htdocs\learning-management-system\src\Core\Router.php(50): App\Controllers\CourseController->catalog(Object(App\Core\Request))
+#5 D:\xampp\htdocs\learning-management-system\public\index.php(65): App\Core\Router->dispatch(Object(App\Core\Request))
+#6 {main}
+[23-Dec-2026 17:12:37 UTC] ErrorException: Undefined array key "driver" in D:\xampp\htdocs\learning-management-system\src\Core\Database.php:19
+Stack trace:
+#0 D:\xampp\htdocs\learning-management-system\src\Core\Database.php(19): App\Core\App::App\Core\{closure}(2, 'Undefined array...', 'D:\\xampp\\htdocs...', 19)
+#1 D:\xampp\htdocs\learning-management-system\src\Core\Model.php(12): App\Core\Database::connection()
+#2 D:\xampp\htdocs\learning-management-system\src\Models\Course.php(14): App\Core\Model::db()
+#3 D:\xampp\htdocs\learning-management-system\src\Controllers\CourseController.php(20): App\Models\Course::published()
+#4 D:\xampp\htdocs\learning-management-system\src\Core\Router.php(50): App\Controllers\CourseController->catalog(Object(App\Core\Request))
+#5 D:\xampp\htdocs\learning-management-system\public\index.php(65): App\Core\Router->dispatch(Object(App\Core\Request))
+#6 {main}
+[23-Dec-2026 17:12:37 UTC] ErrorException: Undefined array key "driver" in D:\xampp\htdocs\learning-management-system\src\Core\Database.php:19
+Stack trace:
+#0 D:\xampp\htdocs\learning-management-system\src\Core\Database.php(19): App\Core\App::App\Core\{closure}(2, 'Undefined array...', 'D:\\xampp\\htdocs...', 19)
+#1 D:\xampp\htdocs\learning-management-system\src\Core\Model.php(12): App\Core\Database::connection()
+#2 D:\xampp\htdocs\learning-management-system\src\Models\Course.php(14): App\Core\Model::db()
+#3 D:\xampp\htdocs\learning-management-system\src\Controllers\CourseController.php(20): App\Models\Course::published()
+#4 D:\xampp\htdocs\learning-management-system\src\Core\Router.php(50): App\Controllers\CourseController->catalog(Object(App\Core\Request))
+#5 D:\xampp\htdocs\learning-management-system\public\index.php(65): App\Core\Router->dispatch(Object(App\Core\Request))
+#6 {main}
+[23-Dec-2026 17:12:37 UTC] ErrorException: Undefined array key "driver" in D:\xampp\htdocs\learning-management-system\src\Core\Database.php:19
+Stack trace:
+#0 D:\xampp\htdocs\learning-management-system\src\Core\Database.php(19): App\Core\App::App\Core\{closure}(2, 'Undefined array...', 'D:\\xampp\\htdocs...', 19)
+#1 D:\xampp\htdocs\learning-management-system\src\Core\Model.php(12): App\Core\Database::connection()
+#2 D:\xampp\htdocs\learning-management-system\src\Models\Course.php(14): App\Core\Model::db()
+#3 D:\xampp\htdocs\learning-management-system\src\Controllers\CourseController.php(20): App\Models\Course::published()
+#4 D:\xampp\htdocs\learning-management-system\src\Core\Router.php(50): App\Controllers\CourseController->catalog(Object(App\Core\Request))
+#5 D:\xampp\htdocs\learning-management-system\public\index.php(65): App\Core\Router->dispatch(Object(App\Core\Request))
+#6 {main}

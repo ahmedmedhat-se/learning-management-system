@@ -25,13 +25,22 @@ final class Request
 
     public function path(): string
     {
+        if (isset($this->query['route'])) {
+            return '/' . trim((string) $this->query['route'], '/');
+        }
+
         $uri = parse_url($this->server['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
         $script = $this->server['SCRIPT_NAME'] ?? '';
         $base = rtrim(dirname($script), '/');
-        if ($base && str_starts_with($uri, $base)) {
+
+        if ($base !== '' && str_starts_with($uri, $base)) {
             $uri = substr($uri, strlen($base));
         }
-        return '/' . trim($uri, '/');
+
+        $uri = preg_replace('#^/index\.php#', '', $uri);
+        $uri = '/' . trim($uri, '/');
+
+        return $uri === '' ? '/' : $uri;
     }
 
     public function input(string $key, mixed $default = null): mixed
