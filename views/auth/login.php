@@ -1,35 +1,104 @@
 <?php
+declare(strict_types=1);
+
 use App\Core\App;
+use App\Core\Session;
 use App\Core\View;
 use App\Security\Csrf;
 
-$appUrl = App::config('app.url', '');
-$link = fn(string $path) => $appUrl . '/index.php?route=' . $path;
+$appUrl = rtrim((string) App::config('app.url', ''), '/');
+$appName = (string) App::config('app.name', 'LMS');
+$link = static fn(string $path): string => $appUrl . '/index.php?route=' . rawurlencode('/' . ltrim($path, '/'));
+$oldEmail = Session::get('_old_email', '');
+$oldEmail = is_string($oldEmail) ? $oldEmail : '';
 ?>
-<div class="row justify-content-center">
-    <div class="col-12 col-md-8 col-lg-5">
-        <div class="card border-0 shadow-lg">
-            <div class="card-body p-4 p-lg-5">
-                <h1 class="h3 fw-semibold mb-1">Welcome back</h1>
-                <p class="text-body-secondary mb-4">Sign in to continue learning.</p>
+<div class="lms-auth-wrap">
+    <div class="lms-auth-card">
 
-                <form method="post" action="<?= View::escape($link('/login')) ?>" novalidate>
-                    <?= Csrf::field() ?>
-                    <div class="mb-3">
-                        <label for="email" class="form-label">Email</label>
-                        <input type="email" class="form-control" id="email" name="email" autocomplete="email" required maxlength="190">
-                    </div>
-                    <div class="mb-4">
-                        <label for="password" class="form-label">Password</label>
-                        <input type="password" class="form-control" id="password" name="password" autocomplete="current-password" required minlength="8">
-                    </div>
-                    <button type="submit" class="btn btn-primary w-100">Sign in</button>
-                </form>
-
-                <p class="text-center text-body-secondary mt-4 mb-0">
-                    New here? <a href="<?= View::escape($link('/register')) ?>">Create an account</a>
+        <aside class="lms-auth-aside" aria-hidden="true">
+            <div class="lms-auth-aside-inner">
+                <span class="lms-auth-mark">
+                    <i class="bi bi-mortarboard-fill"></i>
+                </span>
+                <h2 class="lms-auth-aside-title"><?= View::escape($appName) ?></h2>
+                <p class="lms-auth-aside-copy">
+                    A secure platform for courses, lessons, and quizzes — built with PHP 8 and MySQL.
                 </p>
+                <ul class="lms-auth-features">
+                    <li><i class="bi bi-shield-check"></i>CSRF-protected forms</li>
+                    <li><i class="bi bi-lock"></i>Argon2id password hashing</li>
+                    <li><i class="bi bi-person-badge"></i>Role-based access</li>
+                </ul>
             </div>
-        </div>
+        </aside>
+
+        <section class="lms-auth-main" aria-labelledby="login-title">
+            <div class="lms-auth-header">
+                <h1 id="login-title" class="lms-auth-title">Welcome back</h1>
+                <p class="lms-auth-subtitle">Sign in to continue learning.</p>
+            </div>
+
+            <form method="post" action="<?= View::escape($link('/login')) ?>" class="lms-auth-form" novalidate autocomplete="on">
+                <?= Csrf::field() ?>
+
+                <div class="lms-field">
+                    <label for="login-email" class="lms-label">Email</label>
+                    <div class="lms-input-wrap">
+                        <i class="bi bi-envelope lms-input-icon" aria-hidden="true"></i>
+                        <input
+                            type="email"
+                            class="lms-input"
+                            id="login-email"
+                            name="email"
+                            value="<?= View::escape($oldEmail) ?>"
+                            autocomplete="email"
+                            inputmode="email"
+                            spellcheck="false"
+                            required
+                            maxlength="190"
+                            aria-required="true"
+                            aria-describedby="login-email-error">
+                    </div>
+                    <p id="login-email-error" class="lms-error" role="alert" aria-live="polite"></p>
+                </div>
+
+                <div class="lms-field">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <label for="login-password" class="lms-label mb-0">Password</label>
+                    </div>
+                    <div class="lms-input-wrap">
+                        <i class="bi bi-key lms-input-icon" aria-hidden="true"></i>
+                        <input
+                            type="password"
+                            class="lms-input lms-input-password"
+                            id="login-password"
+                            name="password"
+                            autocomplete="current-password"
+                            required
+                            minlength="8"
+                            aria-required="true"
+                            aria-describedby="login-password-error">
+                        <button
+                            type="button"
+                            class="lms-password-toggle"
+                            data-password-toggle="login-password"
+                            aria-label="Show password"
+                            aria-pressed="false">
+                            <i class="bi bi-eye" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                    <p id="login-password-error" class="lms-error" role="alert" aria-live="polite"></p>
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100 lms-auth-submit">
+                    <i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i>Sign in
+                </button>
+            </form>
+
+            <p class="lms-auth-switch">
+                New here? <a href="<?= View::escape($link('/register')) ?>">Create an account</a>
+            </p>
+        </section>
+
     </div>
 </div>
