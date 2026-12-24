@@ -1,12 +1,13 @@
 <?php
+declare(strict_types=1);
+
 use App\Core\App;
 use App\Core\View;
 use App\Security\Csrf;
 
 $quiz = $quiz ?? [];
 $questions = $questions ?? [];
-$appUrl = App::config('app.url', '');
-$link = fn(string $path) => $appUrl . '/index.php?route=' . $path;
+$link = static fn(string $path): string => App::url($path);
 $quizId = (int) ($quiz['id'] ?? 0);
 ?>
 <div class="card border-0 shadow-sm">

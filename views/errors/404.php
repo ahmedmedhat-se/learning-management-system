@@ -4,8 +4,7 @@ declare(strict_types=1);
 use App\Core\App;
 use App\Core\View;
 
-$appUrl = rtrim((string) App::config('app.url', ''), '/');
-$link = static fn(string $path): string => $appUrl . '/index.php?route=' . rawurlencode('/' . ltrim($path, '/'));
+$link = static fn(string $path): string => App::url($path);
 $message = isset($message) && is_string($message) && $message !== ''
     ? $message
     : 'The page you requested does not exist.';

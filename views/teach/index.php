@@ -7,8 +7,7 @@ use App\Core\View;
 use App\Security\Csrf;
 
 $courses = $courses ?? [];
-$appUrl = rtrim((string) App::config('app.url', ''), '/');
-$link = static fn(string $path): string => $appUrl . '/index.php?route=' . rawurlencode('/' . ltrim($path, '/'));
+$link = static fn(string $path): string => App::url($path);
 ?>
 <header class="lms-studio-header">
     <div>

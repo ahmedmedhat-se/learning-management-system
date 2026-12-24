@@ -5,8 +5,7 @@ use App\Core\App;
 use App\Core\View;
 use App\Security\Csrf;
 
-$appUrl = rtrim((string) App::config('app.url', ''), '/');
-$link = static fn(string $path): string => $appUrl . '/index.php?route=' . rawurlencode('/' . ltrim($path, '/'));
+$link = static fn(string $path): string => App::url($path);
 ?>
 <div class="lms-statuspage">
     <div class="lms-statuspage-icon lms-statuspage-icon-suspended" aria-hidden="true">

@@ -1,10 +1,11 @@
 <?php
+declare(strict_types=1);
+
 use App\Core\App;
 use App\Core\View;
 
 $attempt = $attempt ?? [];
-$appUrl = App::config('app.url', '');
-$link = fn(string $path) => $appUrl . '/index.php?route=' . $path;
+$link = static fn(string $path): string => App::url($path);
 $score = (int) ($attempt['score'] ?? 0);
 $total = (int) ($attempt['total'] ?? 0);
 ?>

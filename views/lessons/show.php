@@ -1,10 +1,11 @@
 <?php
+declare(strict_types=1);
+
 use App\Core\App;
 use App\Core\View;
 
 $lesson = $lesson ?? [];
-$appUrl = App::config('app.url', '');
-$link = fn(string $path) => $appUrl . '/index.php?route=' . $path;
+$link = static fn(string $path): string => App::url($path);
 ?>
 <div class="card border-0 shadow-sm">
     <div class="card-body p-4 p-lg-5">

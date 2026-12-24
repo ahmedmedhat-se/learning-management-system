@@ -1,4 +1,6 @@
 <?php
+declare(strict_types=1);
+
 use App\Core\App;
 use App\Core\View;
 use App\Security\Csrf;
@@ -7,8 +9,7 @@ $course = $course ?? [];
 $lessons = $lessons ?? [];
 $quizzes = $quizzes ?? [];
 $enrolled = $enrolled ?? false;
-$appUrl = App::config('app.url', '');
-$link = fn(string $path) => $appUrl . '/index.php?route=' . $path;
+$link = static fn(string $path): string => App::url($path);
 $courseId = (int) ($course['id'] ?? 0);
 ?>
 <div class="row g-4">

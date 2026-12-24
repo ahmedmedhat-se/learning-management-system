@@ -9,7 +9,6 @@ use App\Core\View;
 use App\Models\User;
 use App\Security\Csrf;
 
-$appUrl = rtrim((string) App::config('app.url', ''), '/');
 $appName = (string) App::config('app.name', 'LMS');
 $userName = Session::get('user_name');
 $userRole = (string) Session::get('user_role', Role::STUDENT);
@@ -32,7 +31,7 @@ if (is_string($userName) && $userName !== '') {
     $initials = mb_strtoupper($first . $last) ?: '?';
 }
 
-$link = static fn(string $path): string => $appUrl . '/index.php?route=' . rawurlencode('/' . ltrim($path, '/'));
+$link = static fn(string $path): string => App::url($path);
 
 $isActive = static function (string $path) use ($currentPath): bool {
     $path = '/' . trim($path, '/');

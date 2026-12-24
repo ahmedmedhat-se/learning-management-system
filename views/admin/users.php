@@ -11,8 +11,7 @@ $users = $users ?? [];
 $courses = $courses ?? [];
 $filter = isset($filter) && is_string($filter) ? $filter : '';
 $courseFilter = isset($courseFilter) && is_string($courseFilter) ? $courseFilter : '';
-$appUrl = rtrim((string) App::config('app.url', ''), '/');
-$link = static fn(string $path): string => $appUrl . '/index.php?route=' . rawurlencode('/' . ltrim($path, '/'));
+$link = static fn(string $path): string => App::url($path);
 $currentUserId = (int) Session::get('user_id');
 
 $pendingUsers = 0;

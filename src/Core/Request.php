@@ -27,7 +27,11 @@ final class Request
     public function path(): string
     {
         if (isset($this->query['route'])) {
-            return '/' . trim((string) $this->query['route'], '/');
+            $route = (string) $this->query['route'];
+            if (($pos = strpos($route, '?')) !== false) {
+                $route = substr($route, 0, $pos);
+            }
+            return '/' . trim($route, '/');
         }
 
         $uri = parse_url($this->server['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';

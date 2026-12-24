@@ -11,7 +11,7 @@ $appName = (string) App::config('app.name', 'LMS');
 $appUrl = rtrim((string) App::config('app.url', ''), '/');
 $pageTitle = $title ?? $appName;
 $pageContent = $content ?? '';
-$link = static fn(string $path): string => $appUrl . '/index.php?route=' . rawurlencode('/' . ltrim($path, '/'));
+$link = static fn(string $path): string => App::url($path);
 
 $isLoggedIn = Session::get('user_id') !== null;
 $userRole = $isLoggedIn ? (string) Session::get('user_role', Role::STUDENT) : '';
@@ -121,7 +121,7 @@ $roleLabel = $isActive ? Role::label($userRole) : 'Guest';
 
                 <div class="col-12 col-lg-3">
                     <h2 class="lms-footer-heading">Signed in as</h2>
-                    <?php if ($isLoggedIn): ?>
+                    <?php if ($isLoggedIn && $isActive): ?>
                         <p class="lms-footer-role">
                             <span class="lms-footer-role-badge lms-footer-role-badge-<?= View::escape($userRole) ?>">
                                 <i class="bi bi-<?= View::escape($userRole === 'admin' ? 'shield-lock' : ($userRole === 'instructor' ? 'easel' : 'mortarboard')) ?>" aria-hidden="true"></i>
@@ -136,6 +136,16 @@ $roleLabel = $isActive ? Role::label($userRole) : 'Guest';
                             <?php else: ?>
                                 Enroll in courses, take quizzes, and track your progress.
                             <?php endif; ?>
+                        </p>
+                    <?php elseif ($isLoggedIn): ?>
+                        <p class="lms-footer-role">
+                            <span class="lms-footer-role-badge lms-footer-role-badge-pending">
+                                <i class="bi bi-hourglass-split" aria-hidden="true"></i>
+                                <?= View::escape(ucfirst($userStatus)) ?>
+                            </span>
+                        </p>
+                        <p class="lms-footer-role-copy">
+                            Your account is awaiting approval. You will gain access once an administrator activates it.
                         </p>
                     <?php else: ?>
                         <p class="lms-footer-role-copy">

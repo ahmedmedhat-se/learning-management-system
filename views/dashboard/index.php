@@ -8,8 +8,7 @@ use App\Models\User;
 
 $enrollments = $enrollments ?? [];
 $attempts = $attempts ?? [];
-$appUrl = rtrim((string) App::config('app.url', ''), '/');
-$link = static fn(string $path): string => $appUrl . '/index.php?route=' . rawurlencode('/' . ltrim($path, '/'));
+$link = static fn(string $path): string => App::url($path);
 
 $userName = (string) (Session::get('user_name') ?? '');
 $userRole = (string) (Session::get('user_role') ?? 'student');

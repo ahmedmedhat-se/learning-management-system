@@ -41,6 +41,27 @@ final class App
         return $value;
     }
 
+    public static function url(string $path): string
+    {
+        $base = rtrim((string) self::config('app.url', ''), '/');
+
+        if ($path === '' || $path === '/') {
+            return $base . '/index.php?route=' . rawurlencode('/');
+        }
+
+        $parts = explode('?', $path, 2);
+        $routePath = '/' . ltrim($parts[0], '/');
+        $queryString = $parts[1] ?? '';
+
+        $url = $base . '/index.php?route=' . rawurlencode($routePath);
+
+        if ($queryString !== '') {
+            $url .= '&' . $queryString;
+        }
+
+        return $url;
+    }
+
     private static function registerErrorHandlers(): void
     {
         set_exception_handler(function (\Throwable $e): void {

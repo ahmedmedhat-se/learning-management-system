@@ -7,8 +7,7 @@ use App\Core\Session;
 use App\Core\View;
 
 $courses = $courses ?? [];
-$appUrl = rtrim((string) App::config('app.url', ''), '/');
-$link = static fn(string $path): string => $appUrl . '/index.php?route=' . rawurlencode('/' . ltrim($path, '/'));
+$link = static fn(string $path): string => App::url($path);
 $isLoggedIn = is_string(Session::get('user_name')) && Session::get('user_name') !== '';
 $userRole = (string) Session::get('user_role', Role::STUDENT);
 $userStatus = (string) Session::get('user_status', Role::STATUS_PENDING);
@@ -53,7 +52,7 @@ sort($instructors);
     <?php endif; ?>
 </header>
 
-<form class="lms-catalog-toolbar" method="get" action="<?= View::escape($appUrl) ?>/index.php" role="search">
+<form class="lms-catalog-toolbar" method="get" action="<?= View::escape(rtrim((string) App::config('app.url', ''), '/')) ?>/index.php" role="search">
     <input type="hidden" name="route" value="/courses">
 
     <div class="lms-search">

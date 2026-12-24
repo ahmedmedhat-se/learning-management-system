@@ -6,9 +6,8 @@ use App\Core\Session;
 use App\Core\View;
 use App\Security\Csrf;
 
-$appUrl = rtrim((string) App::config('app.url', ''), '/');
 $appName = (string) App::config('app.name', 'LMS');
-$link = static fn(string $path): string => $appUrl . '/index.php?route=' . rawurlencode('/' . ltrim($path, '/'));
+$link = static fn(string $path): string => App::url($path);
 $oldEmail = Session::get('_old_email', '');
 $oldEmail = is_string($oldEmail) ? $oldEmail : '';
 ?>
