@@ -1,14 +1,15 @@
 <?php
-
 declare(strict_types=1);
 
 use App\Core\App;
 use App\Core\Request;
 use App\Core\Router;
 use App\Controllers\AdminController;
+use App\Controllers\AssistantController;
 use App\Controllers\AuthController;
 use App\Controllers\CourseController;
 use App\Controllers\DashboardController;
+use App\Controllers\EnrollmentController;
 use App\Controllers\LessonController;
 use App\Controllers\ProfileController;
 use App\Controllers\QuizController;
@@ -39,6 +40,7 @@ App::boot(dirname(__DIR__), [
 
 $router = new Router();
 
+/* Public */
 $router->get('/', [CourseController::class, 'catalog']);
 $router->get('/login', [AuthController::class, 'showLogin']);
 $router->post('/login', [AuthController::class, 'login']);
@@ -47,61 +49,58 @@ $router->post('/register', [AuthController::class, 'register']);
 $router->get('/pending', [AuthController::class, 'pending']);
 $router->post('/logout', [AuthController::class, 'logout'], [AuthMiddleware::class]);
 
+/* Dashboard */
 $router->get('/dashboard', [DashboardController::class, 'index'], [AuthMiddleware::class]);
 
+/* Catalog & enrollment */
 $router->get('/courses', [CourseController::class, 'catalog']);
 $router->get('/courses/{id}', [CourseController::class, 'show']);
-$router->post('/courses/{id}/enroll', [CourseController::class, 'enroll'], [AuthMiddleware::class, CsrfMiddleware::class]);
+$router->post('/courses/{id}/enroll', [EnrollmentController::class, 'request'], [AuthMiddleware::class, CsrfMiddleware::class]);
 
+$router->get('/enrollments', [EnrollmentController::class, 'pending'], [AuthMiddleware::class]);
+$router->post('/enrollments/{id}/approve', [EnrollmentController::class, 'approve'], [AuthMiddleware::class, CsrfMiddleware::class]);
+$router->post('/enrollments/{id}/reject', [EnrollmentController::class, 'reject'], [AuthMiddleware::class, CsrfMiddleware::class]);
+
+/* Lessons & quizzes */
 $router->get('/lessons/{id}', [LessonController::class, 'show'], [AuthMiddleware::class]);
 
 $router->get('/quizzes/{id}', [QuizController::class, 'show'], [AuthMiddleware::class]);
 $router->post('/quizzes/{id}/submit', [QuizController::class, 'submit'], [AuthMiddleware::class, CsrfMiddleware::class]);
 $router->get('/quizzes/{id}/result/{attemptId}', [QuizController::class, 'result'], [AuthMiddleware::class]);
 
+/* Instructor studio */
 $router->get('/teach', [TeachController::class, 'index'], [AuthMiddleware::class]);
 $router->post('/teach/courses', [TeachController::class, 'storeCourse'], [AuthMiddleware::class, CsrfMiddleware::class]);
 $router->post('/teach/courses/{id}/publish', [TeachController::class, 'publish'], [AuthMiddleware::class, CsrfMiddleware::class]);
-$router->post('/teach/lessons', [TeachController::class, 'storeLesson'], [AuthMiddleware::class, CsrfMiddleware::class]);
-
 $router->post('/teach/courses/{id}/unpublish', [TeachController::class, 'unpublish'], [AuthMiddleware::class, CsrfMiddleware::class]);
+$router->post('/teach/lessons', [TeachController::class, 'storeLesson'], [AuthMiddleware::class, CsrfMiddleware::class]);
+$router->post('/teach/courses/{courseId}/assistants', [TeachController::class, 'assignAssistant'], [AuthMiddleware::class, CsrfMiddleware::class]);
+$router->post('/teach/courses/{courseId}/assistants/{assistantId}/remove', [TeachController::class, 'removeAssistant'], [AuthMiddleware::class, CsrfMiddleware::class]);
 
-$router->post('/admin/courses/{id}/approve', [AdminController::class, 'approveCourse'], [
-    [RoleMiddleware::class, ['admin']],
-    CsrfMiddleware::class,
-]);
-$router->post('/admin/courses/{id}/reject', [AdminController::class, 'rejectCourse'], [
-    [RoleMiddleware::class, ['admin']],
-    CsrfMiddleware::class,
-]);
+/* Assistant studio */
+$router->get('/assistant', [AssistantController::class, 'index'], [AuthMiddleware::class]);
+$router->post('/assistant/upload', [AssistantController::class, 'upload'], [AuthMiddleware::class, CsrfMiddleware::class]);
+$router->get('/assistant/materials/{id}/edit', [AssistantController::class, 'edit'], [AuthMiddleware::class]);
+$router->post('/assistant/materials/{id}', [AssistantController::class, 'update'], [AuthMiddleware::class, CsrfMiddleware::class]);
+$router->post('/assistant/materials/{id}/delete', [AssistantController::class, 'delete'], [AuthMiddleware::class, CsrfMiddleware::class]);
 
+/* Profile */
 $router->get('/profile', [ProfileController::class, 'edit'], [AuthMiddleware::class]);
 $router->post('/profile', [ProfileController::class, 'update'], [AuthMiddleware::class, CsrfMiddleware::class]);
 $router->post('/profile/avatar/remove', [ProfileController::class, 'removeAvatar'], [AuthMiddleware::class, CsrfMiddleware::class]);
 
-$router->get('/admin', [AdminController::class, 'index'], [
-    [RoleMiddleware::class, ['admin']],
-]);
-$router->post('/admin/users/{id}/approve', [AdminController::class, 'approve'], [
-    [RoleMiddleware::class, ['admin']],
-    CsrfMiddleware::class,
-]);
-$router->post('/admin/users/{id}/role', [AdminController::class, 'changeRole'], [
-    [RoleMiddleware::class, ['admin']],
-    CsrfMiddleware::class,
-]);
-$router->post('/admin/users/{id}/status', [AdminController::class, 'setStatus'], [
-    [RoleMiddleware::class, ['admin']],
-    CsrfMiddleware::class,
-]);
+/* Admin */
+$router->get('/admin', [AdminController::class, 'index'], [[RoleMiddleware::class, ['admin']]]);
+$router->post('/admin/users/{id}/approve', [AdminController::class, 'approve'], [[RoleMiddleware::class, ['admin']], CsrfMiddleware::class]);
+$router->post('/admin/users/{id}/role', [AdminController::class, 'changeRole'], [[RoleMiddleware::class, ['admin']], CsrfMiddleware::class]);
+$router->post('/admin/users/{id}/status', [AdminController::class, 'setStatus'], [[RoleMiddleware::class, ['admin']], CsrfMiddleware::class]);
+$router->post('/admin/users/{id}/name/approve', [AdminController::class, 'approveName'], [[RoleMiddleware::class, ['admin']], CsrfMiddleware::class]);
+$router->post('/admin/users/{id}/name/reject', [AdminController::class, 'rejectName'], [[RoleMiddleware::class, ['admin']], CsrfMiddleware::class]);
+$router->post('/admin/courses/{id}/approve', [AdminController::class, 'approveCourse'], [[RoleMiddleware::class, ['admin']], CsrfMiddleware::class]);
+$router->post('/admin/courses/{id}/reject', [AdminController::class, 'rejectCourse'], [[RoleMiddleware::class, ['admin']], CsrfMiddleware::class]);
 
-$router->post('/admin/users/{id}/name/approve', [AdminController::class, 'approveName'], [
-    [RoleMiddleware::class, ['admin']],
-    CsrfMiddleware::class,
-]);
-$router->post('/admin/users/{id}/name/reject', [AdminController::class, 'rejectName'], [
-    [RoleMiddleware::class, ['admin']],
-    CsrfMiddleware::class,
-]);
+$router->get('/admin/assistants', [AdminController::class, 'assistants'], [[RoleMiddleware::class, ['admin']]]);
+$router->post('/admin/assistants', [AdminController::class, 'assignAssistant'], [[RoleMiddleware::class, ['admin']], CsrfMiddleware::class]);
+$router->post('/admin/assistants/{courseId}/{assistantId}/remove', [AdminController::class, 'removeAssistant'], [[RoleMiddleware::class, ['admin']], CsrfMiddleware::class]);
 
 $router->dispatch(new Request());

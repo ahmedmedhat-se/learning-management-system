@@ -8,7 +8,11 @@ use App\Security\Csrf;
 $course = $course ?? [];
 $lessons = $lessons ?? [];
 $quizzes = $quizzes ?? [];
-$enrolled = $enrolled ?? false;
+$materials = $materials ?? [];
+$enrollment = $enrollment ?? null;
+$canEnroll = $canEnroll ?? false;
+$isEnrolled = $isEnrolled ?? false;
+$isPending = $isPending ?? false;
 $link = static fn(string $path): string => App::url($path);
 $courseId = (int) ($course['id'] ?? 0);
 ?>
@@ -21,6 +25,28 @@ $courseId = (int) ($course['id'] ?? 0);
                     <i class="bi bi-person me-1"></i><?= View::escape($course['instructor'] ?? 'Unknown instructor') ?>
                 </p>
                 <p class="mb-0"><?= nl2br(View::escape($course['description'] ?? '')) ?></p>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm mt-4">
+            <div class="card-header bg-body border-0 pt-4">
+                <h2 class="h5 fw-semibold mb-0">Materials</h2>
+            </div>
+            <div class="list-group list-group-flush">
+                <?php if (empty($materials)): ?>
+                    <div class="list-group-item text-body-secondary">No materials yet.</div>
+                <?php else: ?>
+                    <?php foreach ($materials as $m): ?>
+                        <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center"
+                           href="<?= View::escape(\App\Models\CourseMaterial::downloadUrl((string) ($m['file_path'] ?? ''))) ?>" target="_blank" rel="noopener">
+                            <span>
+                                <i class="bi bi-file-earmark me-2"></i><?= View::escape($m['title'] ?? '') ?>
+                                <span class="small text-body-secondary">· <?= View::escape($m['uploader_name'] ?? '') ?></span>
+                            </span>
+                            <i class="bi bi-download text-body-secondary"></i>
+                        </a>
+                    <?php endforeach; ?>
+                <?php endif; ?>
             </div>
         </div>
 
@@ -67,17 +93,25 @@ $courseId = (int) ($course['id'] ?? 0);
         <div class="card border-0 shadow-sm">
             <div class="card-body p-4">
                 <h2 class="h6 fw-semibold text-uppercase text-body-secondary mb-3">Enrollment</h2>
-                <?php if ($enrolled): ?>
+                <?php if ($isEnrolled): ?>
                     <div class="alert alert-success mb-0">
                         <i class="bi bi-check-circle-fill me-2"></i>You are enrolled.
                     </div>
-                <?php else: ?>
+                <?php elseif ($isPending): ?>
+                    <div class="alert alert-warning mb-0">
+                        <i class="bi bi-hourglass-split me-2"></i>Enrollment pending approval.
+                    </div>
+                <?php elseif ($canEnroll): ?>
                     <form method="post" action="<?= View::escape($link('/courses/' . $courseId . '/enroll')) ?>">
                         <?= Csrf::field() ?>
                         <button class="btn btn-primary w-100" type="submit">
-                            <i class="bi bi-plus-circle me-1"></i>Enroll now
+                            <i class="bi bi-plus-circle me-1"></i>Request enrollment
                         </button>
                     </form>
+                <?php else: ?>
+                    <div class="alert alert-light border text-body-secondary mb-0">
+                        Enrollment is only available for students.
+                    </div>
                 <?php endif; ?>
             </div>
         </div>

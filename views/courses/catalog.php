@@ -11,7 +11,7 @@ $link = static fn(string $path): string => App::url($path);
 $isLoggedIn = is_string(Session::get('user_name')) && Session::get('user_name') !== '';
 $userRole = (string) Session::get('user_role', Role::STUDENT);
 $userStatus = (string) Session::get('user_status', Role::STATUS_PENDING);
-$canTeach = $isLoggedIn && $userStatus === Role::STATUS_ACTIVE && Role::canManageCourses($userRole);
+$canTeach = $isLoggedIn && $userStatus === Role::STATUS_ACTIVE && Role::canCreateCourses($userRole);
 
 $query = isset($_GET['q']) && is_string($_GET['q']) ? trim($_GET['q']) : '';
 $category = isset($_GET['category']) && is_string($_GET['category']) ? trim($_GET['category']) : '';

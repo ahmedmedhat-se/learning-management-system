@@ -9,6 +9,7 @@ use App\Core\Request;
 use App\Core\Role;
 use App\Core\Session;
 use App\Models\Course;
+use App\Models\CourseAssistant;
 use App\Models\User;
 use App\Security\Sanitizer;
 use App\Support\Flash;
@@ -30,6 +31,58 @@ final class AdminController extends Controller
             'courses' => Course::allForAdmin($courseFilter),
             'courseFilter' => $courseFilter,
         ]);
+    }
+
+    public function assistants(Request $request): void
+    {
+        $this->view('admin/assistants', [
+            'title' => 'Teacher Assistants',
+            'assignments' => CourseAssistant::allAssignments(),
+            'assistants' => CourseAssistant::assistantsAvailable(),
+            'courses' => Course::allForAdmin('approved'),
+        ]);
+    }
+
+    public function assignAssistant(Request $request): void
+    {
+        $actorId = (int) Session::get('user_id');
+        $courseId = Sanitizer::int($request->input('course_id'));
+        $assistantId = Sanitizer::int($request->input('assistant_id'));
+
+        $course = Course::find($courseId);
+        $assistant = User::find($assistantId);
+
+        if (!$course) {
+            Flash::set('danger', 'Course not found.');
+            $this->redirect('/admin/assistants');
+        }
+
+        if (!$assistant || $assistant['role'] !== Role::TEACHER_ASSISTANT) {
+            Flash::set('danger', 'Selected user is not a teacher assistant.');
+            $this->redirect('/admin/assistants');
+        }
+
+        if ($course['status'] !== CourseStatus::APPROVED) {
+            Flash::set('danger', 'Only approved courses can have assistants assigned.');
+            $this->redirect('/admin/assistants');
+        }
+
+        if (CourseAssistant::assign($courseId, $assistantId, $actorId)) {
+            Flash::set('success', 'Assistant assigned to course.');
+        } else {
+            Flash::set('info', 'Assistant is already assigned to this course.');
+        }
+        $this->redirect('/admin/assistants');
+    }
+
+    public function removeAssistant(Request $request, string $courseId, string $assistantId): void
+    {
+        if (CourseAssistant::remove((int) $courseId, (int) $assistantId)) {
+            Flash::set('success', 'Assistant removed from course.');
+        } else {
+            Flash::set('danger', 'Could not remove assignment.');
+        }
+        $this->redirect('/admin/assistants');
     }
 
     public function approve(Request $request, string $id): void

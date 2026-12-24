@@ -45,19 +45,6 @@ final class Course extends Model
         return $stmt->fetchAll();
     }
 
-    public static function pending(): array
-    {
-        return self::db()
-            ->query(
-                'SELECT c.*, u.name AS instructor, u.email AS instructor_email
-                 FROM courses c
-                 JOIN users u ON u.id = c.instructor_id
-                 WHERE c.status = "pending"
-                 ORDER BY c.created_at DESC'
-            )
-            ->fetchAll();
-    }
-
     public static function allForAdmin(string $status = ''): array
     {
         if ($status !== '' && CourseStatus::is($status)) {
@@ -97,26 +84,8 @@ final class Course extends Model
         return (int) self::db()->lastInsertId();
     }
 
-    public static function updateCourse(int $id, array $data): bool
-    {
-        $stmt = self::db()->prepare(
-            'UPDATE courses SET title = :title, description = :description, published = :published WHERE id = :id'
-        );
-        return $stmt->execute([
-            'title' => $data['title'],
-            'description' => $data['description'],
-            'published' => $data['published'],
-            'id' => $id,
-        ]);
-    }
-
     public static function approve(int $courseId, int $actorId): bool
     {
-        $course = self::find($courseId);
-        if (!$course) {
-            return false;
-        }
-
         $stmt = self::db()->prepare(
             'UPDATE courses SET status = :status, reviewed_by = :reviewer, reviewed_at = NOW() WHERE id = :id'
         );
@@ -129,11 +98,6 @@ final class Course extends Model
 
     public static function reject(int $courseId, int $actorId): bool
     {
-        $course = self::find($courseId);
-        if (!$course) {
-            return false;
-        }
-
         $stmt = self::db()->prepare(
             'UPDATE courses SET status = :status, published = 0, reviewed_by = :reviewer, reviewed_at = NOW() WHERE id = :id'
         );

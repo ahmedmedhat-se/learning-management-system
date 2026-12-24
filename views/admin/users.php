@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use App\Core\App;
 use App\Core\CourseStatus;
+use App\Core\Role;
 use App\Core\Session;
 use App\Core\View;
 use App\Security\Csrf;
@@ -52,6 +53,9 @@ $courseTabs = [
                 <i class="bi bi-journal-check" aria-hidden="true"></i><?= $pendingCourses ?> course<?= $pendingCourses === 1 ? '' : 's' ?> pending
             </a>
         <?php endif; ?>
+        <a class="lms-admin-alert lms-admin-alert-info" href="<?= View::escape($link('/admin/assistants')) ?>">
+            <i class="bi bi-people-fill" aria-hidden="true"></i>Teacher assistants
+        </a>
     </div>
 </header>
 
@@ -116,6 +120,7 @@ $courseTabs = [
                                                 <?= Csrf::field() ?>
                                                 <select name="role" class="lms-select lms-select-sm" aria-label="Assign role">
                                                     <option value="student">Student</option>
+                                                    <option value="teacher_assistant">Teacher Assistant</option>
                                                     <option value="instructor">Instructor</option>
                                                     <option value="admin">Admin</option>
                                                 </select>
@@ -125,8 +130,10 @@ $courseTabs = [
                                             <form method="post" action="<?= View::escape($link('/admin/users/' . $uid . '/role')) ?>" class="lms-admin-inline-form">
                                                 <?= Csrf::field() ?>
                                                 <select name="role" class="lms-select lms-select-sm" aria-label="Change role" <?= $isSelf ? 'disabled' : '' ?>>
-                                                    <?php foreach (['student', 'instructor', 'admin'] as $r): ?>
-                                                        <option value="<?= $r ?>" <?= $role === $r ? 'selected' : '' ?>><?= ucfirst($r) ?></option>
+                                                    <?php foreach (Role::ALL as $r): ?>
+                                                        <option value="<?= View::escape($r) ?>" <?= $role === $r ? 'selected' : '' ?>>
+                                                            <?= View::escape(Role::label($r)) ?>
+                                                        </option>
                                                     <?php endforeach; ?>
                                                 </select>
                                                 <?php if (!$isSelf): ?>

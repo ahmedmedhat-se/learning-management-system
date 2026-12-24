@@ -1,5 +1,4 @@
 <?php
-
 declare(strict_types=1);
 
 namespace App\Core;
@@ -7,10 +6,11 @@ namespace App\Core;
 final class Role
 {
     public const STUDENT = 'student';
+    public const TEACHER_ASSISTANT = 'teacher_assistant';
     public const INSTRUCTOR = 'instructor';
     public const ADMIN = 'admin';
 
-    public const ALL = [self::STUDENT, self::INSTRUCTOR, self::ADMIN];
+    public const ALL = [self::STUDENT, self::TEACHER_ASSISTANT, self::INSTRUCTOR, self::ADMIN];
 
     public const STATUS_PENDING = 'pending';
     public const STATUS_ACTIVE = 'active';
@@ -28,6 +28,7 @@ final class Role
         return match ($role) {
             self::ADMIN => 'Administrator',
             self::INSTRUCTOR => 'Instructor',
+            self::TEACHER_ASSISTANT => 'Teacher Assistant',
             self::STUDENT => 'Student',
             default => ucfirst($role),
         };
@@ -39,12 +40,16 @@ final class Role
             ['path' => '/courses', 'label' => 'Catalog', 'icon' => 'collection'],
         ];
 
-        if ($role === self::STUDENT || $role === self::INSTRUCTOR || $role === self::ADMIN) {
+        if ($role !== self::ADMIN) {
             $items[] = ['path' => '/dashboard', 'label' => 'Dashboard', 'icon' => 'speedometer2'];
         }
 
-        if ($role === self::INSTRUCTOR || $role === self::ADMIN) {
+        if ($role === self::INSTRUCTOR) {
             $items[] = ['path' => '/teach', 'label' => 'Instructor Studio', 'icon' => 'easel'];
+        }
+
+        if ($role === self::TEACHER_ASSISTANT) {
+            $items[] = ['path' => '/assistant', 'label' => 'Assistant Studio', 'icon' => 'clipboard-check'];
         }
 
         if ($role === self::ADMIN) {
@@ -60,29 +65,39 @@ final class Role
             ['path' => '/profile', 'label' => 'My profile', 'icon' => 'person-circle'],
         ];
 
-        if ($role === self::STUDENT || $role === self::INSTRUCTOR || $role === self::ADMIN) {
+        if ($role !== self::ADMIN) {
             $items[] = ['path' => '/dashboard', 'label' => 'Dashboard', 'icon' => 'speedometer2'];
         }
 
-        if ($role === self::INSTRUCTOR || $role === self::ADMIN) {
+        if ($role === self::INSTRUCTOR) {
             $items[] = ['path' => '/teach', 'label' => 'Instructor Studio', 'icon' => 'easel'];
+        }
+
+        if ($role === self::TEACHER_ASSISTANT) {
+            $items[] = ['path' => '/assistant', 'label' => 'Assistant Studio', 'icon' => 'clipboard-check'];
         }
 
         if ($role === self::ADMIN) {
             $items[] = ['path' => '/admin', 'label' => 'Administration', 'icon' => 'shield-lock'];
+            $items[] = ['path' => '/admin/assistants', 'label' => 'Teacher assistants', 'icon' => 'people'];
         }
 
         return $items;
     }
 
-    public static function canManageCourses(string $role): bool
+    public static function canCreateCourses(string $role): bool
     {
-        return $role === self::INSTRUCTOR || $role === self::ADMIN;
+        return $role === self::INSTRUCTOR;
+    }
+
+    public static function canUploadMaterials(string $role): bool
+    {
+        return $role === self::TEACHER_ASSISTANT || $role === self::INSTRUCTOR || $role === self::ADMIN;
     }
 
     public static function canEnroll(string $role): bool
     {
-        return $role === self::STUDENT || $role === self::INSTRUCTOR || $role === self::ADMIN;
+        return $role === self::STUDENT;
     }
 
     public static function canAccessAdmin(string $role): bool
@@ -98,7 +113,7 @@ final class Role
                 'items' => [
                     ['path' => '/admin', 'label' => 'Users & roles'],
                     ['path' => '/admin?status=pending', 'label' => 'Pending approvals'],
-                    ['path' => '/teach', 'label' => 'Instructor Studio'],
+                    ['path' => '/admin/assistants', 'label' => 'Teacher assistants'],
                     ['path' => '/courses', 'label' => 'Course catalog'],
                 ],
             ],
@@ -108,6 +123,14 @@ final class Role
                     ['path' => '/teach', 'label' => 'Instructor Studio'],
                     ['path' => '/courses', 'label' => 'Course catalog'],
                     ['path' => '/dashboard', 'label' => 'Dashboard'],
+                    ['path' => '/profile', 'label' => 'My profile'],
+                ],
+            ],
+            self::TEACHER_ASSISTANT => [
+                'heading' => 'Assistant',
+                'items' => [
+                    ['path' => '/assistant', 'label' => 'Assistant Studio'],
+                    ['path' => '/courses', 'label' => 'Course catalog'],
                     ['path' => '/profile', 'label' => 'My profile'],
                 ],
             ],

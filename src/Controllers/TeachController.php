@@ -10,6 +10,8 @@ use App\Core\Role;
 use App\Core\Session;
 use App\Core\Validator;
 use App\Models\Course;
+use App\Models\CourseAssistant;
+use App\Models\CourseMaterial;
 use App\Models\Lesson;
 use App\Security\Sanitizer;
 use App\Support\Flash;
@@ -19,12 +21,12 @@ final class TeachController extends Controller
     private function requireInstructor(): void
     {
         $role = (string) Session::get('user_role', Role::STUDENT);
-        if (!Role::canManageCourses($role)) {
+        if (!Role::canCreateCourses($role)) {
             http_response_code(403);
             $this->view('errors/error', [
                 'title' => 'Forbidden',
                 'code' => 403,
-                'message' => 'Only instructors and administrators can access the studio.',
+                'message' => 'Only instructors can access the Instructor Studio.',
             ]);
             exit;
         }
@@ -35,9 +37,17 @@ final class TeachController extends Controller
         $this->requireInstructor();
         $userId = (int) Session::get('user_id');
 
+        $courses = Course::byInstructor($userId);
+        $assistants = [];
+
+        foreach ($courses as $course) {
+            $assistants[(int) $course['id']] = CourseAssistant::assistantsForCourse((int) $course['id']);
+        }
+
         $this->view('teach/index', [
             'title' => 'Instructor Studio',
-            'courses' => Course::byInstructor($userId),
+            'courses' => $courses,
+            'assistants' => $assistants,
         ]);
     }
 
@@ -65,7 +75,7 @@ final class TeachController extends Controller
             'instructor_id' => (int) Session::get('user_id'),
         ]);
 
-        Flash::set('info', 'Course submitted for admin approval. You will be notified once reviewed.');
+        Flash::set('info', 'Course submitted for admin approval.');
         $this->redirect('/teach');
     }
 
@@ -123,6 +133,47 @@ final class TeachController extends Controller
         ]);
 
         Flash::set('success', 'Lesson added.');
+        $this->redirect('/teach');
+    }
+
+    public function assignAssistant(Request $request, string $courseId): void
+    {
+        $this->requireInstructor();
+
+        $course = Course::find((int) $courseId);
+        if (!$course || (int) $course['instructor_id'] !== (int) Session::get('user_id')) {
+            http_response_code(403);
+            exit('Forbidden.');
+        }
+
+        $assistantId = Sanitizer::int($request->input('assistant_id'));
+        $assistant = \App\Models\User::find($assistantId);
+
+        if (!$assistant || $assistant['role'] !== Role::TEACHER_ASSISTANT) {
+            Flash::set('danger', 'User is not a teacher assistant.');
+            $this->redirect('/teach');
+        }
+
+        if (CourseAssistant::assign((int) $courseId, $assistantId, (int) Session::get('user_id'))) {
+            Flash::set('success', 'Assistant assigned.');
+        } else {
+            Flash::set('info', 'Assistant already assigned.');
+        }
+        $this->redirect('/teach');
+    }
+
+    public function removeAssistant(Request $request, string $courseId, string $assistantId): void
+    {
+        $this->requireInstructor();
+
+        $course = Course::find((int) $courseId);
+        if (!$course || (int) $course['instructor_id'] !== (int) Session::get('user_id')) {
+            http_response_code(403);
+            exit('Forbidden.');
+        }
+
+        CourseAssistant::remove((int) $courseId, (int) $assistantId);
+        Flash::set('success', 'Assistant removed.');
         $this->redirect('/teach');
     }
 }
