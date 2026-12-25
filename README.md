@@ -1,6 +1,5 @@
 # Learning Management System
 A full-stack Learning Management System built with **PHP 8.2**, **MySQL**, **Bootstrap 5.3** and **vanilla JavaScript** on a custom MVC framework, with no Composer or third-party PHP packages.
-
 It supports four roles with approval workflows, course authoring, quizzes, enrollment, gated file downloads, rate limiting, email verification and an audit trail.
 
 > Developed by **Ahmed Medhat Ramadan**
