@@ -20,6 +20,7 @@ final class App
         ini_set('error_log', self::$basePath . '/storage/logs/error.log');
 
         Session::start($config['security']);
+        self::sendSecurityHeaders();
         self::registerErrorHandlers();
     }
 
@@ -60,6 +61,31 @@ final class App
         }
 
         return $url;
+    }
+
+    private static function sendSecurityHeaders(): void
+    {
+        if (headers_sent()) {
+            return;
+        }
+
+        header('X-Content-Type-Options: nosniff');
+        header('X-Frame-Options: SAMEORIGIN');
+        header('Referrer-Policy: strict-origin-when-cross-origin');
+        header('Permissions-Policy: geolocation=(), microphone=(), camera=()');
+
+        $csp = implode('; ', [
+            "default-src 'self'",
+            "script-src 'self' https://cdn.jsdelivr.net",
+            "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com",
+            "font-src 'self' https://fonts.gstatic.com https://cdn.jsdelivr.net",
+            "img-src 'self' data:",
+            "connect-src 'self'",
+            "frame-ancestors 'self'",
+            "base-uri 'self'",
+            "form-action 'self'",
+        ]);
+        header('Content-Security-Policy: ' . $csp);
     }
 
     private static function registerErrorHandlers(): void

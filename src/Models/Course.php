@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace App\Models;
@@ -121,5 +122,42 @@ final class Course extends Model
 
         $stmt = self::db()->prepare('UPDATE courses SET published = :published WHERE id = :id');
         return $stmt->execute(['published' => $published ? 1 : 0, 'id' => $courseId]);
+    }
+
+    public static function allForAdminPaginated(string $status, int $limit, int $offset): array
+    {
+        if ($status !== '' && CourseStatus::is($status)) {
+            $stmt = self::db()->prepare(
+                'SELECT c.*, u.name AS instructor, u.email AS instructor_email
+             FROM courses c
+             JOIN users u ON u.id = c.instructor_id
+             WHERE c.status = :status
+             ORDER BY c.created_at DESC
+             LIMIT :limit OFFSET :offset'
+            );
+            $stmt->bindValue(':status', $status);
+        } else {
+            $stmt = self::db()->prepare(
+                'SELECT c.*, u.name AS instructor, u.email AS instructor_email
+             FROM courses c
+             JOIN users u ON u.id = c.instructor_id
+             ORDER BY c.created_at DESC
+             LIMIT :limit OFFSET :offset'
+            );
+        }
+        $stmt->bindValue(':limit', $limit, \PDO::PARAM_INT);
+        $stmt->bindValue(':offset', $offset, \PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll();
+    }
+
+    public static function countForAdmin(string $status = ''): int
+    {
+        if ($status !== '' && CourseStatus::is($status)) {
+            $stmt = self::db()->prepare('SELECT COUNT(*) FROM courses WHERE status = :status');
+            $stmt->execute(['status' => $status]);
+            return (int) $stmt->fetchColumn();
+        }
+        return (int) self::db()->query('SELECT COUNT(*) FROM courses')->fetchColumn();
     }
 }

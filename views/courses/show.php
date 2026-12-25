@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use App\Core\App;
 use App\Core\View;
+use App\Models\CourseMaterial;
 use App\Security\Csrf;
 
 $course = $course ?? [];
@@ -37,8 +38,9 @@ $courseId = (int) ($course['id'] ?? 0);
                     <div class="list-group-item text-body-secondary">No materials yet.</div>
                 <?php else: ?>
                     <?php foreach ($materials as $m): ?>
+                        <?php $mid = (int) ($m['id'] ?? 0); ?>
                         <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center"
-                           href="<?= View::escape(\App\Models\CourseMaterial::downloadUrl((string) ($m['file_path'] ?? ''))) ?>" target="_blank" rel="noopener">
+                           href="<?= View::escape(CourseMaterial::downloadUrl($mid)) ?>">
                             <span>
                                 <i class="bi bi-file-earmark me-2"></i><?= View::escape($m['title'] ?? '') ?>
                                 <span class="small text-body-secondary">· <?= View::escape($m['uploader_name'] ?? '') ?></span>

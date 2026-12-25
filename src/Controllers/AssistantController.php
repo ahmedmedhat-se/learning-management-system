@@ -122,7 +122,7 @@ final class AssistantController extends Controller
 
         $ext = self::ALLOWED_MIMES[$mime];
         $filename = bin2hex(random_bytes(16)) . '.' . $ext;
-        $dir = App::basePath('public/uploads/materials');
+        $dir = App::basePath('storage/materials');
 
         if (!is_dir($dir) && !mkdir($dir, 0775, true)) {
             Flash::set('danger', 'Could not create upload directory.');

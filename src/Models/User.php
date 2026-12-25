@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace App\Models;
@@ -205,5 +206,33 @@ final class User extends Model
         );
         $stmt->execute(['user_id' => $userId]);
         return $stmt->fetchAll();
+    }
+
+    public static function allWithStatusPaginated(string $status, int $limit, int $offset): array
+    {
+        if ($status !== '') {
+            $stmt = self::db()->prepare(
+                'SELECT * FROM users WHERE status = :status ORDER BY created_at DESC LIMIT :limit OFFSET :offset'
+            );
+            $stmt->bindValue(':status', $status);
+        } else {
+            $stmt = self::db()->prepare(
+                'SELECT * FROM users ORDER BY created_at DESC LIMIT :limit OFFSET :offset'
+            );
+        }
+        $stmt->bindValue(':limit', $limit, \PDO::PARAM_INT);
+        $stmt->bindValue(':offset', $offset, \PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll();
+    }
+
+    public static function countWithStatus(string $status): int
+    {
+        if ($status !== '') {
+            $stmt = self::db()->prepare('SELECT COUNT(*) FROM users WHERE status = :status');
+            $stmt->execute(['status' => $status]);
+            return (int) $stmt->fetchColumn();
+        }
+        return (int) self::db()->query('SELECT COUNT(*) FROM users')->fetchColumn();
     }
 }

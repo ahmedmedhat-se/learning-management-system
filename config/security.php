@@ -4,6 +4,7 @@ declare(strict_types=1);
 return [
     'session_name' => 'lms_session',
     'session_lifetime' => 7200,
+    'session_idle_timeout' => 1800,
     'cookie_secure' => false,
     'cookie_httponly' => true,
     'cookie_samesite' => 'Lax',

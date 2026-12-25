@@ -12,12 +12,12 @@ use App\Controllers\DashboardController;
 use App\Controllers\EnrollmentController;
 use App\Controllers\LessonController;
 use App\Controllers\ProfileController;
+use App\Controllers\QuizAuthoringController;
 use App\Controllers\QuizController;
 use App\Controllers\TeachController;
 use App\Middleware\AuthMiddleware;
 use App\Middleware\CsrfMiddleware;
 use App\Middleware\RoleMiddleware;
-use App\Controllers\QuizAuthoringController;
 
 require dirname(__DIR__) . '/src/Core/App.php';
 
@@ -104,18 +104,13 @@ $router->get('/admin/assistants', [AdminController::class, 'assistants'], [[Role
 $router->post('/admin/assistants', [AdminController::class, 'assignAssistant'], [[RoleMiddleware::class, ['admin']], CsrfMiddleware::class]);
 $router->post('/admin/assistants/{courseId}/{assistantId}/remove', [AdminController::class, 'removeAssistant'], [[RoleMiddleware::class, ['admin']], CsrfMiddleware::class]);
 
-/* Admin — unlock rate limited accounts */
 $router->post('/admin/users/{id}/unlock', [AdminController::class, 'unlockUser'], [[RoleMiddleware::class, ['admin']], CsrfMiddleware::class]);
-
-/* Admin — audit log */
 $router->get('/admin/audit', [AdminController::class, 'auditLog'], [[RoleMiddleware::class, ['admin']]]);
 
 /* Instructor studio — course editing */
 $router->get('/teach/courses/{id}/edit', [TeachController::class, 'editCourse'], [AuthMiddleware::class]);
 $router->post('/teach/courses/{id}', [TeachController::class, 'updateCourse'], [AuthMiddleware::class, CsrfMiddleware::class]);
 $router->post('/teach/courses/{id}/delete', [TeachController::class, 'deleteCourse'], [AuthMiddleware::class, CsrfMiddleware::class]);
-
-/* Lesson creation — already exists as /teach/lessons POST. Add list view: */
 $router->get('/teach/courses/{id}/lessons', [TeachController::class, 'lessons'], [AuthMiddleware::class]);
 
 /* Quiz authoring */
@@ -130,5 +125,8 @@ $router->post('/teach/quizzes/{quizId}/questions/{questionId}/delete', [QuizAuth
 $router->get('/verify-notice', [AuthController::class, 'verifyNotice']);
 $router->get('/verify-email', [AuthController::class, 'verifyEmail']);
 $router->post('/verify-email/resend', [AuthController::class, 'resendVerification'], [AuthMiddleware::class, CsrfMiddleware::class]);
+
+/* Materials */
+$router->get('/materials/{materialId}/download', [CourseController::class, 'downloadMaterial'], [AuthMiddleware::class]);
 
 $router->dispatch(new Request());

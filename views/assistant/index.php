@@ -109,8 +109,8 @@ $link = static fn(string $path): string => App::url($path);
                                     </div>
                                     <div class="lms-studio-item-actions">
                                         <a class="btn btn-sm btn-outline-secondary"
-                                           href="<?= View::escape(CourseMaterial::downloadUrl((string) ($m['file_path'] ?? ''))) ?>"
-                                           target="_blank" rel="noopener" title="Download">
+                                           href="<?= View::escape(CourseMaterial::downloadUrl($mid)) ?>"
+                                           title="Download">
                                             <i class="bi bi-download"></i>
                                         </a>
                                         <a class="btn btn-sm btn-outline-primary"

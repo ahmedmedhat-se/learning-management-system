@@ -23,19 +23,6 @@ final class CourseMaterial extends Model
         return $stmt->fetchAll();
     }
 
-    public static function byCourseForEditor(int $courseId, int $uploaderId): array
-    {
-        $stmt = self::db()->prepare(
-            'SELECT m.*, u.name AS uploader_name
-             FROM course_materials m
-             JOIN users u ON u.id = m.uploaded_by
-             WHERE m.course_id = :course_id
-             ORDER BY m.created_at DESC'
-        );
-        $stmt->execute(['course_id' => $courseId]);
-        return $stmt->fetchAll();
-    }
-
     public static function create(array $data): int
     {
         $stmt = self::db()->prepare(
@@ -67,10 +54,14 @@ final class CourseMaterial extends Model
         ]);
     }
 
-    public static function downloadUrl(string $filePath): string
+    public static function downloadUrl(int $materialId): string
     {
-        return rtrim((string) App::config('app.url', ''), '/')
-            . '/uploads/materials/' . rawurlencode($filePath);
+        return App::url('/materials/' . $materialId . '/download');
+    }
+
+    public static function absolutePath(string $filePath): string
+    {
+        return App::basePath('storage/materials/' . $filePath);
     }
 
     public static function delete(int $id): bool
@@ -79,7 +70,7 @@ final class CourseMaterial extends Model
         if (!$material) {
             return false;
         }
-        $path = App::basePath('public/uploads/materials/' . $material['file_path']);
+        $path = self::absolutePath((string) $material['file_path']);
         if (is_file($path)) {
             @unlink($path);
         }

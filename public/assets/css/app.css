@@ -2739,3 +2739,80 @@ legend {
 .lms-admin-alert-info i {
   color: var(--lms-info);
 }
+
+.lms-progress-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 3rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: var(--lms-radius-pill);
+  background: var(--lms-brand-soft);
+  color: var(--lms-brand-700);
+  font-weight: 700;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.lms-admin-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.lms-pagination-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 1rem;
+  border-top: 1px solid var(--lms-border);
+}
+
+.lms-pagination {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.lms-pagination-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.2rem;
+  height: 2.2rem;
+  padding: 0 0.6rem;
+  border-radius: var(--lms-radius-sm);
+  color: var(--lms-text);
+  background: var(--lms-surface);
+  border: 1px solid var(--lms-border);
+  font-size: 0.88rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.lms-pagination-btn:hover,
+.lms-pagination-btn:focus-visible {
+  background: var(--lms-brand-soft);
+  border-color: var(--lms-brand);
+  color: var(--lms-brand-700);
+}
+
+.lms-pagination-btn.active {
+  background: var(--lms-brand);
+  border-color: var(--lms-brand);
+  color: #fff;
+}
+
+.lms-pagination-btn.disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.lms-pagination-meta {
+  margin-left: 0.75rem;
+  font-size: 0.82rem;
+  color: var(--lms-text-muted);
+}

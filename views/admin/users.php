@@ -12,8 +12,28 @@ $users = $users ?? [];
 $courses = $courses ?? [];
 $filter = isset($filter) && is_string($filter) ? $filter : '';
 $courseFilter = isset($courseFilter) && is_string($courseFilter) ? $courseFilter : '';
+$userPager = $userPager ?? null;
+$coursePager = $coursePager ?? null;
 $link = static fn(string $path): string => App::url($path);
 $currentUserId = (int) Session::get('user_id');
+
+$userQuery = isset($_GET['user_q']) && is_string($_GET['user_q']) ? trim($_GET['user_q']) : '';
+$courseQuery = isset($_GET['course_q']) && is_string($_GET['course_q']) ? trim($_GET['course_q']) : '';
+
+if ($userQuery !== '') {
+    $users = array_values(array_filter($users, static function (array $u) use ($userQuery): bool {
+        $needle = strtolower($userQuery);
+        return str_contains(strtolower((string) ($u['name'] ?? '')), $needle)
+            || str_contains(strtolower((string) ($u['email'] ?? '')), $needle);
+    }));
+}
+if ($courseQuery !== '') {
+    $courses = array_values(array_filter($courses, static function (array $c) use ($courseQuery): bool {
+        $needle = strtolower($courseQuery);
+        return str_contains(strtolower((string) ($c['title'] ?? '')), $needle)
+            || str_contains(strtolower((string) ($c['instructor'] ?? '')), $needle);
+    }));
+}
 
 $pendingUsers = 0;
 $pendingCourses = 0;
@@ -29,21 +49,9 @@ foreach ($courses as $c) {
     if ($s === CourseStatus::PENDING) $pendingCourses++;
     if ($s === CourseStatus::APPROVED) $activeCourses++;
 }
-$totalUsers = count($users);
-$totalCourses = count($courses);
 
-$userTabs = [
-    '' => 'All',
-    'pending' => 'Pending',
-    'active' => 'Active',
-    'suspended' => 'Suspended',
-];
-$courseTabs = [
-    '' => 'All',
-    CourseStatus::PENDING => 'Pending',
-    CourseStatus::APPROVED => 'Approved',
-    CourseStatus::REJECTED => 'Rejected',
-];
+$userTabs = ['' => 'All', 'pending' => 'Pending', 'active' => 'Active', 'suspended' => 'Suspended'];
+$courseTabs = ['' => 'All', CourseStatus::PENDING => 'Pending', CourseStatus::APPROVED => 'Approved', CourseStatus::REJECTED => 'Rejected'];
 ?>
 <header class="lms-admin-header">
     <div>
@@ -70,37 +78,6 @@ $courseTabs = [
     </div>
 </header>
 
-<section class="lms-stats" aria-label="Platform statistics">
-    <div class="lms-stat">
-        <div class="lms-stat-icon lms-stat-icon-indigo"><i class="bi bi-people" aria-hidden="true"></i></div>
-        <div>
-            <p class="lms-stat-label">Total users</p>
-            <p class="lms-stat-value stat-value"><?= $totalUsers ?></p>
-        </div>
-    </div>
-    <div class="lms-stat">
-        <div class="lms-stat-icon lms-stat-icon-emerald"><i class="bi bi-person-check" aria-hidden="true"></i></div>
-        <div>
-            <p class="lms-stat-label">Active users</p>
-            <p class="lms-stat-value stat-value"><?= $activeUsers ?></p>
-        </div>
-    </div>
-    <div class="lms-stat">
-        <div class="lms-stat-icon lms-stat-icon-sky"><i class="bi bi-journal-bookmark" aria-hidden="true"></i></div>
-        <div>
-            <p class="lms-stat-label">Total courses</p>
-            <p class="lms-stat-value stat-value"><?= $totalCourses ?></p>
-        </div>
-    </div>
-    <div class="lms-stat">
-        <div class="lms-stat-icon lms-stat-icon-amber"><i class="bi bi-check2-circle" aria-hidden="true"></i></div>
-        <div>
-            <p class="lms-stat-label">Approved courses</p>
-            <p class="lms-stat-value stat-value"><?= $activeCourses ?></p>
-        </div>
-    </div>
-</section>
-
 <div class="lms-admin-sections">
     <section class="lms-admin-section">
         <h2 class="lms-admin-section-title">Users</h2>
@@ -114,6 +91,20 @@ $courseTabs = [
                 </a>
             <?php endforeach; ?>
         </nav>
+
+        <form method="get" action="<?= View::escape(rtrim((string) App::config('app.url', ''), '/')) ?>/index.php" class="lms-admin-search">
+            <input type="hidden" name="route" value="/admin">
+            <?php if ($filter !== ''): ?><input type="hidden" name="status" value="<?= View::escape($filter) ?>"><?php endif; ?>
+            <div class="lms-search">
+                <i class="bi bi-search lms-search-icon" aria-hidden="true"></i>
+                <input class="lms-search-input" type="search" name="user_q"
+                       value="<?= View::escape($userQuery) ?>" placeholder="Search by name or email" maxlength="120" aria-label="Search users">
+            </div>
+            <button class="btn btn-outline-secondary" type="submit"><i class="bi bi-search me-1"></i>Search</button>
+            <?php if ($userQuery !== ''): ?>
+                <a class="btn btn-link lms-clear" href="<?= View::escape($link('/admin' . ($filter !== '' ? '?status=' . rawurlencode($filter) : ''))) ?>">Clear</a>
+            <?php endif; ?>
+        </form>
 
         <div class="lms-panel">
             <div class="table-responsive">
@@ -242,6 +233,18 @@ $courseTabs = [
                     </tbody>
                 </table>
             </div>
+
+            <?php if ($userPager && $userQuery === ''): ?>
+                <div class="lms-pagination-wrap">
+                    <?php
+                    $pager = $userPager;
+                    $baseParams = array_filter(['status' => $filter], static fn($v) => $v !== '');
+                    $route = '/admin';
+                    $pageParam = 'user_page';
+                    require App::basePath('views/partials/pagination.php');
+                    ?>
+                </div>
+            <?php endif; ?>
         </div>
     </section>
 
@@ -257,6 +260,20 @@ $courseTabs = [
                 </a>
             <?php endforeach; ?>
         </nav>
+
+        <form method="get" action="<?= View::escape(rtrim((string) App::config('app.url', ''), '/')) ?>/index.php" class="lms-admin-search">
+            <input type="hidden" name="route" value="/admin">
+            <?php if ($courseFilter !== ''): ?><input type="hidden" name="course_status" value="<?= View::escape($courseFilter) ?>"><?php endif; ?>
+            <div class="lms-search">
+                <i class="bi bi-search lms-search-icon" aria-hidden="true"></i>
+                <input class="lms-search-input" type="search" name="course_q"
+                       value="<?= View::escape($courseQuery) ?>" placeholder="Search by title or instructor" maxlength="120" aria-label="Search courses">
+            </div>
+            <button class="btn btn-outline-secondary" type="submit"><i class="bi bi-search me-1"></i>Search</button>
+            <?php if ($courseQuery !== ''): ?>
+                <a class="btn btn-link lms-clear" href="<?= View::escape($link('/admin' . ($courseFilter !== '' ? '?course_status=' . rawurlencode($courseFilter) : ''))) ?>">Clear</a>
+            <?php endif; ?>
+        </form>
 
         <div class="lms-panel">
             <div class="table-responsive">
@@ -342,6 +359,18 @@ $courseTabs = [
                     </tbody>
                 </table>
             </div>
+
+            <?php if ($coursePager && $courseQuery === ''): ?>
+                <div class="lms-pagination-wrap">
+                    <?php
+                    $pager = $coursePager;
+                    $baseParams = array_filter(['course_status' => $courseFilter], static fn($v) => $v !== '');
+                    $route = '/admin';
+                    $pageParam = 'course_page';
+                    require App::basePath('views/partials/pagination.php');
+                    ?>
+                </div>
+            <?php endif; ?>
         </div>
     </section>
 </div>

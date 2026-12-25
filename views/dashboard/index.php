@@ -7,6 +7,7 @@ use App\Core\View;
 use App\Models\User;
 
 $enrollments = $enrollments ?? [];
+$pendingEnrollments = $pendingEnrollments ?? [];
 $attempts = $attempts ?? [];
 $link = static fn(string $path): string => App::url($path);
 
@@ -30,6 +31,36 @@ if ($totalAttempts > 0) {
         $sum += (int) ($a['score'] ?? 0);
     }
     $averageScore = (int) round(($sum / $totalAttempts) * 10) / 10;
+}
+
+$db = \App\Core\Database::connection();
+$progressByCourse = [];
+
+foreach ($enrollments as $course) {
+    $cid = (int) ($course['id'] ?? 0);
+
+    $stmt = $db->prepare('SELECT COUNT(*) FROM lessons WHERE course_id = :id');
+    $stmt->execute(['id' => $cid]);
+    $lessonCount = (int) $stmt->fetchColumn();
+
+    $stmt = $db->prepare(
+        'SELECT COUNT(DISTINCT a.quiz_id) FROM quiz_attempts a
+         JOIN quizzes q ON q.id = a.quiz_id
+         WHERE a.user_id = :user_id AND q.course_id = :course_id'
+    );
+    $stmt->execute(['user_id' => (int) Session::get('user_id'), 'course_id' => $cid]);
+    $quizzesTaken = (int) $stmt->fetchColumn();
+
+    $stmt = $db->prepare('SELECT COUNT(*) FROM quizzes WHERE course_id = :id');
+    $stmt->execute(['id' => $cid]);
+    $quizCount = (int) $stmt->fetchColumn();
+
+    $progressByCourse[$cid] = [
+        'lessons' => $lessonCount,
+        'quizzes_taken' => $quizzesTaken,
+        'quizzes_total' => $quizCount,
+        'pct' => $quizCount > 0 ? (int) round(($quizzesTaken / $quizCount) * 100) : 0,
+    ];
 }
 ?>
 <header class="lms-dash-header">
@@ -65,6 +96,13 @@ if ($totalAttempts > 0) {
         </div>
     </div>
     <div class="lms-stat">
+        <div class="lms-stat-icon lms-stat-icon-amber"><i class="bi bi-hourglass-split"></i></div>
+        <div>
+            <p class="lms-stat-label">Pending requests</p>
+            <p class="lms-stat-value stat-value"><?= count($pendingEnrollments) ?></p>
+        </div>
+    </div>
+    <div class="lms-stat">
         <div class="lms-stat-icon lms-stat-icon-sky"><i class="bi bi-patch-question"></i></div>
         <div>
             <p class="lms-stat-label">Quiz attempts</p>
@@ -78,14 +116,28 @@ if ($totalAttempts > 0) {
             <p class="lms-stat-value stat-value"><?= View::escape((string) $averageScore) ?></p>
         </div>
     </div>
-    <div class="lms-stat">
-        <div class="lms-stat-icon lms-stat-icon-amber"><i class="bi bi-person-badge"></i></div>
-        <div>
-            <p class="lms-stat-label">Role</p>
-            <p class="lms-stat-value stat-value text-capitalize"><?= View::escape($userRole) ?></p>
-        </div>
-    </div>
 </section>
+
+<?php if (!empty($pendingEnrollments)): ?>
+    <div class="lms-panel mb-4">
+        <div class="lms-panel-header">
+            <h2 class="lms-panel-title mb-0">Pending enrollment requests</h2>
+        </div>
+        <ul class="lms-attempt-list">
+            <?php foreach ($pendingEnrollments as $e): ?>
+                <li class="lms-attempt-item">
+                    <div>
+                        <div class="lms-attempt-title"><?= View::escape($e['course_title'] ?? '') ?></div>
+                        <div class="lms-attempt-meta"><?= View::escape($e['instructor'] ?? '') ?> · <?= View::escape($e['created_at'] ?? '') ?></div>
+                    </div>
+                    <span class="lms-chip">
+                        <i class="bi bi-hourglass-split"></i>Awaiting approval
+                    </span>
+                </li>
+            <?php endforeach; ?>
+        </ul>
+    </div>
+<?php endif; ?>
 
 <div class="row g-4">
     <div class="col-12 col-lg-7">
@@ -105,7 +157,10 @@ if ($totalAttempts > 0) {
             <?php else: ?>
                 <ul class="lms-course-list">
                     <?php foreach ($enrollments as $course): ?>
-                        <?php $cid = (int) ($course['id'] ?? 0); ?>
+                        <?php
+                            $cid = (int) ($course['id'] ?? 0);
+                            $prog = $progressByCourse[$cid] ?? ['lessons' => 0, 'quizzes_taken' => 0, 'quizzes_total' => 0, 'pct' => 0];
+                        ?>
                         <li>
                             <a class="lms-course-item" href="<?= View::escape($link('/courses/' . $cid)) ?>">
                                 <span class="lms-course-badge" aria-hidden="true">
@@ -113,9 +168,13 @@ if ($totalAttempts > 0) {
                                 </span>
                                 <span class="lms-course-text">
                                     <span class="lms-course-title"><?= View::escape($course['title'] ?? '') ?></span>
-                                    <span class="lms-course-meta"><?= View::escape($course['instructor'] ?? '') ?></span>
+                                    <span class="lms-course-meta">
+                                        <?= View::escape($course['instructor'] ?? '') ?>
+                                        · <?= $prog['lessons'] ?> lesson<?= $prog['lessons'] === 1 ? '' : 's' ?>
+                                        · <?= $prog['quizzes_taken'] ?>/<?= $prog['quizzes_total'] ?> quizzes
+                                    </span>
                                 </span>
-                                <i class="bi bi-chevron-right lms-course-chevron" aria-hidden="true"></i>
+                                <span class="lms-progress-badge"><?= $prog['pct'] ?>%</span>
                             </a>
                         </li>
                     <?php endforeach; ?>

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace App\Controllers;
@@ -25,11 +26,23 @@ final class AdminController extends Controller
         $courseFilter = $request->input('course_status', '');
         $courseFilter = is_string($courseFilter) && CourseStatus::is($courseFilter) ? $courseFilter : '';
 
+        $userPage = max(1, (int) $request->input('user_page', 1));
+        $coursePage = max(1, (int) $request->input('course_page', 1));
+        $perPage = 20;
+
+        $userTotal = User::countWithStatus($filter);
+        $courseTotal = Course::countForAdmin($courseFilter);
+
+        $userPager = new \App\Support\Paginator($userTotal, $userPage, $perPage);
+        $coursePager = new \App\Support\Paginator($courseTotal, $coursePage, $perPage);
+
         $this->view('admin/users', [
             'title' => 'Administration',
             'filter' => $filter,
-            'users' => User::allWithStatus($filter),
-            'courses' => Course::allForAdmin($courseFilter),
+            'users' => User::allWithStatusPaginated($filter, $perPage, $userPager->offset()),
+            'userPager' => $userPager,
+            'courses' => Course::allForAdminPaginated($courseFilter, $perPage, $coursePager->offset()),
+            'coursePager' => $coursePager,
             'courseFilter' => $courseFilter,
         ]);
     }

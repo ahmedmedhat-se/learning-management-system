@@ -20,6 +20,16 @@ final class RoleMiddleware
             Response::redirect(App::config('app.url') . '/index.php?route=' . rawurlencode('/login'));
         }
 
+        $timeout = (int) App::config('security.session_idle_timeout', 1800);
+        $lastSeen = (int) Session::get('_last_seen', 0);
+        $now = time();
+
+        if ($lastSeen > 0 && ($now - $lastSeen) > $timeout) {
+            Session::destroy();
+            Response::redirect(App::config('app.url') . '/index.php?route=' . rawurlencode('/login'));
+        }
+        Session::set('_last_seen', $now);
+
         $user = User::find($userId);
         if (!$user) {
             Session::destroy();
