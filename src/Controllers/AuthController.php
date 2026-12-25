@@ -7,6 +7,7 @@ use App\Core\Controller;
 use App\Core\Request;
 use App\Core\Role;
 use App\Core\Session;
+use App\Core\Throttle;
 use App\Core\Validator;
 use App\Models\User;
 use App\Security\Hash;
@@ -24,6 +25,14 @@ final class AuthController extends Controller
     {
         $email = Sanitizer::email($request->input('email'));
         $password = (string) $request->input('password');
+        $ip = $request->ip();
+
+        if (Throttle::isLocked($email, $ip)) {
+            $retry = Throttle::retryAfterSeconds($email, $ip);
+            $minutes = (int) ceil($retry / 60);
+            Flash::set('danger', "Too many failed attempts. Try again in {$minutes} minute(s).");
+            $this->redirect('/login');
+        }
 
         $validator = (new Validator(['email' => $email, 'password' => $password]))
             ->required('email')
@@ -31,15 +40,24 @@ final class AuthController extends Controller
             ->required('password');
 
         if ($validator->fails()) {
+            Throttle::recordFailure($email, $ip);
             Flash::set('danger', 'Please provide valid credentials.');
             $this->redirect('/login');
         }
 
         $user = User::findByEmail($email);
         if (!$user || !Hash::check($password, $user['password'])) {
-            Flash::set('danger', 'Invalid email or password.');
+            Throttle::recordFailure($email, $ip);
+            $remaining = Throttle::remainingAttempts($email, $ip);
+            $msg = 'Invalid email or password.';
+            if ($remaining <= 2 && $remaining > 0) {
+                $msg .= " {$remaining} attempt(s) remaining.";
+            }
+            Flash::set('danger', $msg);
             $this->redirect('/login');
         }
+
+        Throttle::recordSuccess($email, $ip);
 
         $status = (string) ($user['status'] ?? Role::STATUS_PENDING);
 
