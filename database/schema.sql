@@ -63,6 +63,7 @@ CREATE TABLE IF NOT EXISTS lessons (
   title VARCHAR(180) NOT NULL,
   content TEXT NOT NULL,
   position INT NOT NULL DEFAULT 0,
+  status ENUM('pending','published','rejected') NOT NULL DEFAULT 'pending',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
@@ -77,6 +78,7 @@ CREATE TABLE IF NOT EXISTS course_materials (
   file_name VARCHAR(255) NOT NULL,
   file_size INT UNSIGNED NOT NULL DEFAULT 0,
   mime_type VARCHAR(120) NOT NULL,
+  status ENUM('pending','approved','rejected') NOT NULL DEFAULT 'pending',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE CASCADE,
   FOREIGN KEY (uploaded_by) REFERENCES users(id) ON DELETE CASCADE
@@ -113,6 +115,7 @@ CREATE TABLE IF NOT EXISTS quizzes (
   course_id INT UNSIGNED NOT NULL,
   title VARCHAR(180) NOT NULL,
   description TEXT NOT NULL,
+  status ENUM('pending','approved','rejected') NOT NULL DEFAULT 'pending',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
@@ -150,4 +153,30 @@ CREATE TABLE IF NOT EXISTS login_attempts (
   KEY idx_email_time (email, attempted_at),
   KEY idx_ip_time (ip, attempted_at),
   KEY idx_ip_kind_time (ip, kind, attempted_at)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS approval_requests (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  action_type ENUM(
+    'enrollment',
+    'course_create',
+    'course_edit',
+    'lesson_create',
+    'quiz_create',
+    'material_upload',
+    'name_change'
+  ) NOT NULL,
+  entity_id INT UNSIGNED NOT NULL,
+  actor_id INT UNSIGNED NOT NULL,
+  payload JSON NULL DEFAULT NULL,
+  status ENUM('pending','approved','rejected') NOT NULL DEFAULT 'pending',
+  reviewed_by INT UNSIGNED NULL DEFAULT NULL,
+  reviewed_at DATETIME NULL DEFAULT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (actor_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (reviewed_by) REFERENCES users(id) ON DELETE SET NULL,
+  KEY idx_status (status),
+  KEY idx_action (action_type),
+  KEY idx_actor (actor_id),
+  KEY idx_created (created_at)
 ) ENGINE=InnoDB;

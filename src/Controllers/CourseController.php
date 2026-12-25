@@ -37,12 +37,33 @@ final class CourseController extends Controller
         $role = (string) Session::get('user_role', Role::STUDENT);
         $enrollment = $userId ? Enrollment::findByUserAndCourse($userId, (int) $course['id']) : null;
 
+        $lessons = Lesson::byCourse((int) $course['id']);
+        $quizzes = Quiz::byCourse((int) $course['id']);
+        $materials = CourseMaterial::byCourse((int) $course['id']);
+
+        // Students only see approved/published content. Instructors, TAs,
+        // and admins see everything — including pending items under review.
+        if ($role === Role::STUDENT) {
+            $lessons = array_values(array_filter(
+                $lessons,
+                static fn(array $l): bool => ($l['status'] ?? 'pending') === 'published'
+            ));
+            $quizzes = array_values(array_filter(
+                $quizzes,
+                static fn(array $q): bool => ($q['status'] ?? 'pending') === 'approved'
+            ));
+            $materials = array_values(array_filter(
+                $materials,
+                static fn(array $m): bool => ($m['status'] ?? 'pending') === 'approved'
+            ));
+        }
+
         $this->view('courses/show', [
             'title' => $course['title'],
             'course' => $course,
-            'lessons' => Lesson::byCourse((int) $course['id']),
-            'quizzes' => Quiz::byCourse((int) $course['id']),
-            'materials' => CourseMaterial::byCourse((int) $course['id']),
+            'lessons' => $lessons,
+            'quizzes' => $quizzes,
+            'materials' => $materials,
             'enrollment' => $enrollment,
             'canEnroll' => Role::canEnroll($role),
             'isEnrolled' => $enrollment && $enrollment['status'] === 'approved',
@@ -76,9 +97,11 @@ final class CourseController extends Controller
         } elseif ($role === Role::TEACHER_ASSISTANT && CourseAssistant::isAssistant((int) $course['id'], $userId)) {
             $allowed = true;
         } elseif ($role === Role::STUDENT) {
-            $enrollment = Enrollment::findByUserAndCourse($userId, (int) $course['id']);
-            if ($enrollment && $enrollment['status'] === 'approved') {
-                $allowed = true;
+            if (($material['status'] ?? 'pending') === 'approved') {
+                $enrollment = Enrollment::findByUserAndCourse($userId, (int) $course['id']);
+                if ($enrollment && $enrollment['status'] === 'approved') {
+                    $allowed = true;
+                }
             }
         }
 

@@ -8,6 +8,7 @@ use App\Core\Controller;
 use App\Core\Request;
 use App\Core\Session;
 use App\Core\Validator;
+use App\Models\ApprovalRequest;
 use App\Models\User;
 use App\Security\Sanitizer;
 use App\Support\Flash;
@@ -72,6 +73,14 @@ final class ProfileController extends Controller
                 $flashMessage = 'Profile updated.';
             } else {
                 User::requestNameChange($userId, $name);
+
+                ApprovalRequest::create(
+                    ApprovalRequest::ACTION_NAME_CHANGE,
+                    $userId,
+                    $userId,
+                    ['new_name' => $name, 'old_name' => $currentName]
+                );
+
                 $flashMessage = 'Your name change is pending admin approval.';
             }
         }

@@ -1,5 +1,4 @@
 <?php
-
 declare(strict_types=1);
 
 namespace App\Controllers;
@@ -10,8 +9,10 @@ use App\Core\Database;
 use App\Core\Request;
 use App\Core\Role;
 use App\Core\Session;
+use App\Models\ApprovalRequest;
 use App\Models\Course;
 use App\Models\CourseAssistant;
+use App\Models\Enrollment;
 use App\Models\User;
 use App\Security\Sanitizer;
 use App\Support\Flash;
@@ -45,6 +46,59 @@ final class AdminController extends Controller
             'coursePager' => $coursePager,
             'courseFilter' => $courseFilter,
         ]);
+    }
+
+    public function approvals(Request $request): void
+    {
+        $actionType = $request->input('type', '');
+        $actionType = is_string($actionType) && in_array($actionType, ApprovalRequest::ALL_ACTIONS, true)
+            ? $actionType
+            : '';
+
+        $this->view('admin/approvals', [
+            'title' => 'Approval queue',
+            'requests' => ApprovalRequest::pending($actionType),
+            'counts' => ApprovalRequest::pendingCountByType(),
+            'filter' => $actionType,
+            'recentDecided' => ApprovalRequest::recentDecided(30),
+        ]);
+    }
+
+    public function approveRequest(Request $request, string $id): void
+    {
+        $req = ApprovalRequest::findPending((int) $id);
+        if (!$req) {
+            Flash::set('danger', 'Request not found or already reviewed.');
+            $this->redirect('/admin/approvals');
+        }
+
+        $actorId = (int) Session::get('user_id');
+
+        if (!$this->applyApproval($req)) {
+            Flash::set('danger', 'Could not apply the approved action.');
+            $this->redirect('/admin/approvals');
+        }
+
+        ApprovalRequest::markApproved((int) $id, $actorId);
+        Flash::set('success', 'Request approved and applied.');
+        $this->redirect('/admin/approvals');
+    }
+
+    public function rejectRequest(Request $request, string $id): void
+    {
+        $req = ApprovalRequest::findPending((int) $id);
+        if (!$req) {
+            Flash::set('danger', 'Request not found or already reviewed.');
+            $this->redirect('/admin/approvals');
+        }
+
+        $actorId = (int) Session::get('user_id');
+
+        $this->revertRejection($req);
+
+        ApprovalRequest::markRejected((int) $id, $actorId);
+        Flash::set('success', 'Request rejected.');
+        $this->redirect('/admin/approvals');
     }
 
     public function assistants(Request $request): void
@@ -243,5 +297,82 @@ final class AdminController extends Controller
             'title' => 'Audit log',
             'entries' => $entries,
         ]);
+    }
+
+    private function applyApproval(array $req): bool
+    {
+        $type = (string) $req['action_type'];
+        $entityId = (int) $req['entity_id'];
+        $actorId = (int) Session::get('user_id');
+
+        switch ($type) {
+            case ApprovalRequest::ACTION_ENROLLMENT:
+                return Enrollment::approve($entityId, $actorId);
+
+            case ApprovalRequest::ACTION_COURSE_CREATE:
+            case ApprovalRequest::ACTION_COURSE_EDIT:
+                return Course::approve($entityId, $actorId);
+
+            case ApprovalRequest::ACTION_LESSON_CREATE:
+                return Database::connection()
+                    ->prepare('UPDATE lessons SET status = "published" WHERE id = :id')
+                    ->execute(['id' => $entityId]);
+
+            case ApprovalRequest::ACTION_QUIZ_CREATE:
+                return Database::connection()
+                    ->prepare('UPDATE quizzes SET status = "approved" WHERE id = :id')
+                    ->execute(['id' => $entityId]);
+
+            case ApprovalRequest::ACTION_MATERIAL_UPLOAD:
+                return Database::connection()
+                    ->prepare('UPDATE course_materials SET status = "approved" WHERE id = :id')
+                    ->execute(['id' => $entityId]);
+
+            case ApprovalRequest::ACTION_NAME_CHANGE:
+                return User::approveNameChange($entityId, $actorId);
+
+            default:
+                return false;
+        }
+    }
+
+    private function revertRejection(array $req): void
+    {
+        $type = (string) $req['action_type'];
+        $entityId = (int) $req['entity_id'];
+        $actorId = (int) Session::get('user_id');
+
+        switch ($type) {
+            case ApprovalRequest::ACTION_ENROLLMENT:
+                Enrollment::reject($entityId, $actorId);
+                break;
+
+            case ApprovalRequest::ACTION_COURSE_CREATE:
+            case ApprovalRequest::ACTION_COURSE_EDIT:
+                Course::reject($entityId, $actorId);
+                break;
+
+            case ApprovalRequest::ACTION_LESSON_CREATE:
+                Database::connection()
+                    ->prepare('UPDATE lessons SET status = "rejected" WHERE id = :id')
+                    ->execute(['id' => $entityId]);
+                break;
+
+            case ApprovalRequest::ACTION_QUIZ_CREATE:
+                Database::connection()
+                    ->prepare('UPDATE quizzes SET status = "rejected" WHERE id = :id')
+                    ->execute(['id' => $entityId]);
+                break;
+
+            case ApprovalRequest::ACTION_MATERIAL_UPLOAD:
+                Database::connection()
+                    ->prepare('UPDATE course_materials SET status = "rejected" WHERE id = :id')
+                    ->execute(['id' => $entityId]);
+                break;
+
+            case ApprovalRequest::ACTION_NAME_CHANGE:
+                User::rejectNameChange($entityId, $actorId);
+                break;
+        }
     }
 }

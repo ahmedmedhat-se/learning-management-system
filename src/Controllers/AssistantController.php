@@ -9,6 +9,8 @@ use App\Core\Request;
 use App\Core\Role;
 use App\Core\Session;
 use App\Core\Validator;
+use App\Models\ApprovalRequest;
+use App\Models\Course;
 use App\Models\CourseAssistant;
 use App\Models\CourseMaterial;
 use App\Security\Sanitizer;
@@ -134,7 +136,7 @@ final class AssistantController extends Controller
             $this->redirect('/assistant');
         }
 
-        CourseMaterial::create([
+        $materialId = CourseMaterial::create([
             'course_id' => $courseId,
             'uploaded_by' => $userId,
             'title' => $title,
@@ -145,7 +147,21 @@ final class AssistantController extends Controller
             'mime_type' => $mime,
         ]);
 
-        Flash::set('success', 'Material uploaded.');
+        $course = Course::find($courseId);
+        ApprovalRequest::create(
+            ApprovalRequest::ACTION_MATERIAL_UPLOAD,
+            $materialId,
+            $userId,
+            [
+                'title' => $title,
+                'course_title' => (string) ($course['title'] ?? ''),
+                'course_id' => $courseId,
+                'file_name' => (string) $file['name'],
+                'file_size' => (int) $file['size'],
+            ]
+        );
+
+        Flash::set('info', 'Material submitted for admin approval.');
         $this->redirect('/assistant');
     }
 

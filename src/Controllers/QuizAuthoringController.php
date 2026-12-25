@@ -8,6 +8,7 @@ use App\Core\Request;
 use App\Core\Role;
 use App\Core\Session;
 use App\Core\Validator;
+use App\Models\ApprovalRequest;
 use App\Models\Course;
 use App\Models\Quiz;
 use App\Security\Sanitizer;
@@ -85,13 +86,25 @@ final class QuizAuthoringController extends Controller
             $this->redirect('/teach/quizzes');
         }
 
-        Quiz::create([
+        $quizId = Quiz::create([
             'course_id' => $courseId,
             'title' => $title,
             'description' => $description,
         ]);
 
-        Flash::set('success', 'Quiz created.');
+        $course = Course::find($courseId);
+        ApprovalRequest::create(
+            ApprovalRequest::ACTION_QUIZ_CREATE,
+            $quizId,
+            (int) Session::get('user_id'),
+            [
+                'title' => $title,
+                'course_title' => (string) ($course['title'] ?? ''),
+                'course_id' => $courseId,
+            ]
+        );
+
+        Flash::set('info', 'Quiz submitted for admin approval.');
         $this->redirect('/teach/quizzes');
     }
 

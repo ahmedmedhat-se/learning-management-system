@@ -36,5 +36,5 @@ return static function (Suite $t): void {
     $t->assertSame(2, count(Role::navItems('student')), 'Student sees 2 nav items');
     $t->assertSame(3, count(Role::navItems('teacher_assistant')), 'TA sees 3 nav items');
     $t->assertSame(3, count(Role::navItems('instructor')), 'Instructor sees 3 nav items');
-    $t->assertSame(2, count(Role::navItems('admin')), 'Admin sees 2 nav items');
+    $t->assertSame(3, count(Role::navItems('admin')), 'Admin sees 3 nav items');
 };

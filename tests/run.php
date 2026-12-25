@@ -79,6 +79,7 @@ $suites = [
     'LessonsQuizzes' => __DIR__ . '/test_lessons_quizzes.php',
     'SecurityFixes'  => __DIR__ . '/test_security_fixes.php',
     'EmailVerification' => __DIR__ . '/test_email_verification.php',
+    'Approvals' => __DIR__ . '/test_approvals.php',
 ];
 
 $totalPassed = 0;

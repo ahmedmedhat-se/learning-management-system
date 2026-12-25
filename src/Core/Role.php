@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace App\Core;
@@ -54,6 +55,7 @@ final class Role
 
         if ($role === self::ADMIN) {
             $items[] = ['path' => '/admin', 'label' => 'Admin', 'icon' => 'shield-lock'];
+            $items[] = ['path' => '/admin/approvals', 'label' => 'Approvals', 'icon' => 'inbox'];
         }
 
         return $items;
@@ -79,6 +81,7 @@ final class Role
 
         if ($role === self::ADMIN) {
             $items[] = ['path' => '/admin', 'label' => 'Administration', 'icon' => 'shield-lock'];
+            $items[] = ['path' => '/admin/approvals', 'label' => 'Approval queue', 'icon' => 'inbox'];
             $items[] = ['path' => '/admin/assistants', 'label' => 'Teacher assistants', 'icon' => 'people'];
         }
 
@@ -112,7 +115,7 @@ final class Role
                 'heading' => 'Administration',
                 'items' => [
                     ['path' => '/admin', 'label' => 'Users & roles'],
-                    ['path' => '/admin?status=pending', 'label' => 'Pending approvals'],
+                    ['path' => '/admin/approvals', 'label' => 'Approval queue'],
                     ['path' => '/admin/assistants', 'label' => 'Teacher assistants'],
                     ['path' => '/courses', 'label' => 'Course catalog'],
                 ],

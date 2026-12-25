@@ -107,6 +107,11 @@ $router->post('/admin/assistants/{courseId}/{assistantId}/remove', [AdminControl
 $router->post('/admin/users/{id}/unlock', [AdminController::class, 'unlockUser'], [[RoleMiddleware::class, ['admin']], CsrfMiddleware::class]);
 $router->get('/admin/audit', [AdminController::class, 'auditLog'], [[RoleMiddleware::class, ['admin']]]);
 
+/* Admin — approvals queue */
+$router->get('/admin/approvals', [AdminController::class, 'approvals'], [[RoleMiddleware::class, ['admin']]]);
+$router->post('/admin/approvals/{id}/approve', [AdminController::class, 'approveRequest'], [[RoleMiddleware::class, ['admin']], CsrfMiddleware::class]);
+$router->post('/admin/approvals/{id}/reject', [AdminController::class, 'rejectRequest'], [[RoleMiddleware::class, ['admin']], CsrfMiddleware::class]);
+
 /* Instructor studio — course editing */
 $router->get('/teach/courses/{id}/edit', [TeachController::class, 'editCourse'], [AuthMiddleware::class]);
 $router->post('/teach/courses/{id}', [TeachController::class, 'updateCourse'], [AuthMiddleware::class, CsrfMiddleware::class]);
