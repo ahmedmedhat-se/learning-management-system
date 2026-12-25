@@ -17,12 +17,20 @@ $currentUserId = (int) Session::get('user_id');
 
 $pendingUsers = 0;
 $pendingCourses = 0;
+$activeUsers = 0;
+$activeCourses = 0;
 foreach ($users as $u) {
-    if (($u['status'] ?? '') === 'pending') $pendingUsers++;
+    $s = $u['status'] ?? '';
+    if ($s === 'pending') $pendingUsers++;
+    if ($s === 'active') $activeUsers++;
 }
 foreach ($courses as $c) {
-    if (($c['status'] ?? '') === CourseStatus::PENDING) $pendingCourses++;
+    $s = $c['status'] ?? '';
+    if ($s === CourseStatus::PENDING) $pendingCourses++;
+    if ($s === CourseStatus::APPROVED) $activeCourses++;
 }
+$totalUsers = count($users);
+$totalCourses = count($courses);
 
 $userTabs = [
     '' => 'All',
@@ -56,8 +64,42 @@ $courseTabs = [
         <a class="lms-admin-alert lms-admin-alert-info" href="<?= View::escape($link('/admin/assistants')) ?>">
             <i class="bi bi-people-fill" aria-hidden="true"></i>Teacher assistants
         </a>
+        <a class="lms-admin-alert lms-admin-alert-info" href="<?= View::escape($link('/admin/audit')) ?>">
+            <i class="bi bi-clock-history" aria-hidden="true"></i>Audit log
+        </a>
     </div>
 </header>
+
+<section class="lms-stats" aria-label="Platform statistics">
+    <div class="lms-stat">
+        <div class="lms-stat-icon lms-stat-icon-indigo"><i class="bi bi-people" aria-hidden="true"></i></div>
+        <div>
+            <p class="lms-stat-label">Total users</p>
+            <p class="lms-stat-value stat-value"><?= $totalUsers ?></p>
+        </div>
+    </div>
+    <div class="lms-stat">
+        <div class="lms-stat-icon lms-stat-icon-emerald"><i class="bi bi-person-check" aria-hidden="true"></i></div>
+        <div>
+            <p class="lms-stat-label">Active users</p>
+            <p class="lms-stat-value stat-value"><?= $activeUsers ?></p>
+        </div>
+    </div>
+    <div class="lms-stat">
+        <div class="lms-stat-icon lms-stat-icon-sky"><i class="bi bi-journal-bookmark" aria-hidden="true"></i></div>
+        <div>
+            <p class="lms-stat-label">Total courses</p>
+            <p class="lms-stat-value stat-value"><?= $totalCourses ?></p>
+        </div>
+    </div>
+    <div class="lms-stat">
+        <div class="lms-stat-icon lms-stat-icon-amber"><i class="bi bi-check2-circle" aria-hidden="true"></i></div>
+        <div>
+            <p class="lms-stat-label">Approved courses</p>
+            <p class="lms-stat-value stat-value"><?= $activeCourses ?></p>
+        </div>
+    </div>
+</section>
 
 <div class="lms-admin-sections">
     <section class="lms-admin-section">
@@ -165,6 +207,13 @@ $courseTabs = [
                                                     </button>
                                                 </form>
                                             <?php endif; ?>
+
+                                            <form method="post" action="<?= View::escape($link('/admin/users/' . $uid . '/unlock')) ?>" class="d-inline">
+                                                <?= Csrf::field() ?>
+                                                <button class="btn btn-sm btn-outline-secondary" type="submit" title="Clear login attempts" aria-label="Unlock <?= View::escape($name) ?>">
+                                                    <i class="bi bi-unlock" aria-hidden="true"></i>
+                                                </button>
+                                            </form>
 
                                             <?php if (!$isSelf && $status !== 'pending'): ?>
                                                 <?php if ($status === 'active'): ?>

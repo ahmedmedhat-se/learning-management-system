@@ -41,17 +41,40 @@ final class Throttle
 
     public static function recordFailure(string $email, string $ip): void
     {
-        LoginAttempt::record($email, $ip, false);
+        LoginAttempt::record($email, $ip, false, 'login');
     }
 
     public static function recordSuccess(string $email, string $ip): void
     {
-        LoginAttempt::record($email, $ip, true);
+        LoginAttempt::record($email, $ip, true, 'login');
         LoginAttempt::clearSuccessful($email, $ip);
     }
 
     public static function prune(): void
     {
         LoginAttempt::pruneOlderThan(7);
+    }
+
+    /* ---------- Registration throttle ---------- */
+
+    public static function registerMaxAttempts(): int
+    {
+        return (int) App::config('security.register_max_attempts', 10);
+    }
+
+    public static function registerLockoutSeconds(): int
+    {
+        return (int) App::config('security.register_lockout_seconds', 3600);
+    }
+
+    public static function isRegistrationLocked(string $ip): bool
+    {
+        $count = LoginAttempt::recentRegistrations($ip, self::registerLockoutSeconds());
+        return $count >= self::registerMaxAttempts();
+    }
+
+    public static function recordRegistration(string $email, string $ip): void
+    {
+        LoginAttempt::recordRegistration($email, $ip);
     }
 }

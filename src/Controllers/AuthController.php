@@ -9,10 +9,12 @@ use App\Core\Role;
 use App\Core\Session;
 use App\Core\Throttle;
 use App\Core\Validator;
+use App\Models\EmailVerification;
 use App\Models\User;
 use App\Security\Hash;
 use App\Security\Sanitizer;
 use App\Support\Flash;
+use App\Support\Mailer;
 
 final class AuthController extends Controller
 {
@@ -59,6 +61,15 @@ final class AuthController extends Controller
 
         Throttle::recordSuccess($email, $ip);
 
+        if (empty($user['email_verified_at'])) {
+            session_regenerate_id(true);
+            Session::set('user_id', (int) $user['id']);
+            Session::set('user_name', (string) $user['name']);
+            Session::set('user_role', (string) ($user['role'] ?? Role::STUDENT));
+            Session::set('user_status', (string) ($user['status'] ?? Role::STATUS_PENDING));
+            $this->redirect('/verify-notice');
+        }
+
         $status = (string) ($user['status'] ?? Role::STATUS_PENDING);
 
         if ($status === Role::STATUS_SUSPENDED) {
@@ -85,6 +96,13 @@ final class AuthController extends Controller
 
     public function register(Request $request): void
     {
+        $ip = $request->ip();
+
+        if (Throttle::isRegistrationLocked($ip)) {
+            Flash::set('danger', 'Too many registrations from your network. Please try again later.');
+            $this->redirect('/register');
+        }
+
         $data = [
             'name' => Sanitizer::string($request->input('name')),
             'email' => Sanitizer::email($request->input('email')),
@@ -97,16 +115,22 @@ final class AuthController extends Controller
             ->required('password')->min('password', 8);
 
         if ($validator->fails()) {
+            Throttle::recordRegistration($data['email'], $ip);
             Flash::set('danger', 'Please check your input.');
             $this->redirect('/register');
         }
 
         if (User::findByEmail($data['email'])) {
+            Throttle::recordRegistration($data['email'], $ip);
             Flash::set('danger', 'Email is already registered.');
             $this->redirect('/register');
         }
 
         $userId = User::create($data);
+        Throttle::recordRegistration($data['email'], $ip);
+
+        $token = EmailVerification::createFor($userId, (int) \App\Core\App::config('app.mail_verification_ttl_hours', 24));
+        Mailer::sendVerificationLink($data['email'], $data['name'], $token);
 
         session_regenerate_id(true);
         Session::set('user_id', $userId);
@@ -114,8 +138,96 @@ final class AuthController extends Controller
         Session::set('user_role', Role::STUDENT);
         Session::set('user_status', Role::STATUS_PENDING);
 
-        Flash::set('info', 'Your account is pending admin approval.');
+        Flash::set('info', 'Check your inbox to verify your email address.');
+        $this->redirect('/verify-notice');
+    }
+
+    public function verifyNotice(Request $request): void
+    {
+        $userId = (int) Session::get('user_id', 0);
+        if ($userId === 0) {
+            $this->redirect('/login');
+        }
+
+        $user = User::find($userId);
+        if (!$user) {
+            Session::destroy();
+            $this->redirect('/login');
+        }
+
+        if (!empty($user['email_verified_at'])) {
+            if ($user['status'] === Role::STATUS_ACTIVE) {
+                $this->redirect('/dashboard');
+            }
+            $this->redirect('/pending');
+        }
+
+        $this->view('auth/verify_notice', [
+            'title' => 'Verify your email',
+            'email' => $user['email'] ?? '',
+        ]);
+    }
+
+    public function verifyEmail(Request $request): void
+    {
+        $token = $request->input('token', '');
+        if (!is_string($token) || $token === '') {
+            Flash::set('danger', 'Invalid verification link.');
+            $this->redirect('/login');
+        }
+
+        $verification = EmailVerification::findByToken($token);
+        if (!EmailVerification::isUsable($verification)) {
+            Flash::set('danger', 'This verification link is invalid or has expired.');
+            $this->redirect('/login');
+        }
+
+        $userId = (int) $verification['user_id'];
+        $user = User::find($userId);
+        if (!$user) {
+            Flash::set('danger', 'Account not found.');
+            $this->redirect('/login');
+        }
+
+        \App\Core\Database::connection()
+            ->prepare('UPDATE users SET email_verified_at = NOW() WHERE id = :id')
+            ->execute(['id' => $userId]);
+
+        EmailVerification::markUsed((int) $verification['id']);
+
+        Session::set('user_status', (string) $user['status']);
+
+        if ($user['status'] === Role::STATUS_ACTIVE) {
+            Flash::set('success', 'Email verified. You now have full access.');
+            $this->redirect('/dashboard');
+        }
+
+        Flash::set('success', 'Email verified. Your account is still awaiting admin approval.');
         $this->redirect('/pending');
+    }
+
+    public function resendVerification(Request $request): void
+    {
+        $userId = (int) Session::get('user_id', 0);
+        if ($userId === 0) {
+            $this->redirect('/login');
+        }
+
+        $user = User::find($userId);
+        if (!$user) {
+            Session::destroy();
+            $this->redirect('/login');
+        }
+
+        if (!empty($user['email_verified_at'])) {
+            $this->redirect('/pending');
+        }
+
+        $token = EmailVerification::createFor($userId, (int) \App\Core\App::config('app.mail_verification_ttl_hours', 24));
+        Mailer::sendVerificationLink((string) $user['email'], (string) $user['name'], $token);
+
+        Flash::set('info', 'A new verification link has been sent to your email.');
+        $this->redirect('/verify-notice');
     }
 
     public function pending(Request $request): void
@@ -130,6 +242,10 @@ final class AuthController extends Controller
             Session::destroy();
             Flash::set('danger', 'Your session is no longer valid. Please sign in again.');
             $this->redirect('/login');
+        }
+
+        if (empty($user['email_verified_at'])) {
+            $this->redirect('/verify-notice');
         }
 
         $status = (string) ($user['status'] ?? Role::STATUS_PENDING);

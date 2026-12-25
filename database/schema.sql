@@ -10,11 +10,24 @@ CREATE TABLE IF NOT EXISTS users (
   password VARCHAR(255) NOT NULL,
   role ENUM('student','teacher_assistant','instructor','admin') NOT NULL DEFAULT 'student',
   status ENUM('pending','active','suspended') NOT NULL DEFAULT 'pending',
+  email_verified_at DATETIME NULL DEFAULT NULL,
   approved_by INT UNSIGNED NULL DEFAULT NULL,
   approved_at DATETIME NULL DEFAULT NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NULL DEFAULT NULL,
   FOREIGN KEY (approved_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS email_verifications (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  token CHAR(64) NOT NULL UNIQUE,
+  expires_at DATETIME NOT NULL,
+  used_at DATETIME NULL DEFAULT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  KEY idx_token (token),
+  KEY idx_user (user_id)
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS role_audit (
@@ -131,8 +144,10 @@ CREATE TABLE IF NOT EXISTS login_attempts (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   email VARCHAR(190) NOT NULL,
   ip VARCHAR(45) NOT NULL,
+  kind ENUM('login','register') NOT NULL DEFAULT 'login',
   success TINYINT(1) NOT NULL DEFAULT 0,
   attempted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY idx_email_time (email, attempted_at),
-  KEY idx_ip_time (ip, attempted_at)
+  KEY idx_ip_time (ip, attempted_at),
+  KEY idx_ip_kind_time (ip, kind, attempted_at)
 ) ENGINE=InnoDB;

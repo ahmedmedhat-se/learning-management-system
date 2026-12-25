@@ -8,19 +8,31 @@ use App\Core\Request;
 use App\Core\Response;
 use App\Core\Role;
 use App\Core\Session;
+use App\Models\User;
 
 final class AuthMiddleware
 {
     public function handle(Request $request): void
     {
-        if (!Session::get('user_id')) {
+        $userId = (int) Session::get('user_id', 0);
+        if ($userId === 0) {
             Response::redirect(App::config('app.url') . '/index.php?route=' . rawurlencode('/login'));
         }
 
-        $allowedAlways = ['/logout', '/pending', '/profile'];
+        $user = User::find($userId);
+        if (!$user) {
+            Session::destroy();
+            Response::redirect(App::config('app.url') . '/index.php?route=' . rawurlencode('/login'));
+        }
+
+        Session::set('user_name', (string) $user['name']);
+        Session::set('user_role', (string) $user['role']);
+        Session::set('user_status', (string) $user['status']);
+
         $path = $request->path();
 
-        if (in_array($path, $allowedAlways, true)) {
+        $exempt = ['/logout', '/pending', '/profile', '/verify-notice', '/verify-email', '/verify-email/resend'];
+        if (in_array($path, $exempt, true)) {
             return;
         }
 

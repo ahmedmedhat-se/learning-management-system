@@ -9,14 +9,26 @@ use App\Core\Response;
 use App\Core\Role;
 use App\Core\Session;
 use App\Core\View;
+use App\Models\User;
 
 final class RoleMiddleware
 {
     public function handle(Request $request): void
     {
-        if (!Session::get('user_id')) {
+        $userId = (int) Session::get('user_id', 0);
+        if ($userId === 0) {
             Response::redirect(App::config('app.url') . '/index.php?route=' . rawurlencode('/login'));
         }
+
+        $user = User::find($userId);
+        if (!$user) {
+            Session::destroy();
+            Response::redirect(App::config('app.url') . '/index.php?route=' . rawurlencode('/login'));
+        }
+
+        Session::set('user_name', (string) $user['name']);
+        Session::set('user_role', (string) $user['role']);
+        Session::set('user_status', (string) $user['status']);
 
         $path = $request->path();
         if (in_array($path, ['/logout', '/pending'], true)) {

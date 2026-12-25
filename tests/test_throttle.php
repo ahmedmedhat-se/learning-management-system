@@ -2,7 +2,6 @@
 declare(strict_types=1);
 
 use App\Core\Throttle;
-use App\Models\LoginAttempt;
 use Tests\Suite;
 
 return static function (Suite $t): void {
@@ -34,14 +33,16 @@ return static function (Suite $t): void {
     $t->section('Throttle · success clears failures');
 
     $email2 = testEmail('success');
-    for ($i = 1; $i <= 3; $i++) {
-        Throttle::recordFailure($email2, $ip);
-    }
-    $t->assertSame(2, Throttle::remainingAttempts($email2, $ip), '2 remaining after 3 failures');
+    $freshIp = '10.2.0.' . random_int(1, 254);
 
-    Throttle::recordSuccess($email2, $ip);
-    $t->assertSame(5, Throttle::remainingAttempts($email2, $ip), 'Failures cleared after success');
-    $t->assertTrue(!Throttle::isLocked($email2, $ip), 'Not locked after success');
+    for ($i = 1; $i <= 3; $i++) {
+        Throttle::recordFailure($email2, $freshIp);
+    }
+    $t->assertSame(2, Throttle::remainingAttempts($email2, $freshIp), '2 remaining after 3 failures');
+
+    Throttle::recordSuccess($email2, $freshIp);
+    $t->assertSame(5, Throttle::remainingAttempts($email2, $freshIp), 'Failures cleared after success');
+    $t->assertTrue(!Throttle::isLocked($email2, $freshIp), 'Not locked after success');
 
     $t->section('Throttle · IP shared across emails');
 

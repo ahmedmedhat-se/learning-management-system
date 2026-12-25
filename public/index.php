@@ -17,6 +17,7 @@ use App\Controllers\TeachController;
 use App\Middleware\AuthMiddleware;
 use App\Middleware\CsrfMiddleware;
 use App\Middleware\RoleMiddleware;
+use App\Controllers\QuizAuthoringController;
 
 require dirname(__DIR__) . '/src/Core/App.php';
 
@@ -102,5 +103,32 @@ $router->post('/admin/courses/{id}/reject', [AdminController::class, 'rejectCour
 $router->get('/admin/assistants', [AdminController::class, 'assistants'], [[RoleMiddleware::class, ['admin']]]);
 $router->post('/admin/assistants', [AdminController::class, 'assignAssistant'], [[RoleMiddleware::class, ['admin']], CsrfMiddleware::class]);
 $router->post('/admin/assistants/{courseId}/{assistantId}/remove', [AdminController::class, 'removeAssistant'], [[RoleMiddleware::class, ['admin']], CsrfMiddleware::class]);
+
+/* Admin — unlock rate limited accounts */
+$router->post('/admin/users/{id}/unlock', [AdminController::class, 'unlockUser'], [[RoleMiddleware::class, ['admin']], CsrfMiddleware::class]);
+
+/* Admin — audit log */
+$router->get('/admin/audit', [AdminController::class, 'auditLog'], [[RoleMiddleware::class, ['admin']]]);
+
+/* Instructor studio — course editing */
+$router->get('/teach/courses/{id}/edit', [TeachController::class, 'editCourse'], [AuthMiddleware::class]);
+$router->post('/teach/courses/{id}', [TeachController::class, 'updateCourse'], [AuthMiddleware::class, CsrfMiddleware::class]);
+$router->post('/teach/courses/{id}/delete', [TeachController::class, 'deleteCourse'], [AuthMiddleware::class, CsrfMiddleware::class]);
+
+/* Lesson creation — already exists as /teach/lessons POST. Add list view: */
+$router->get('/teach/courses/{id}/lessons', [TeachController::class, 'lessons'], [AuthMiddleware::class]);
+
+/* Quiz authoring */
+$router->get('/teach/quizzes', [QuizAuthoringController::class, 'index'], [AuthMiddleware::class]);
+$router->post('/teach/quizzes', [QuizAuthoringController::class, 'storeQuiz'], [AuthMiddleware::class, CsrfMiddleware::class]);
+$router->get('/teach/quizzes/{id}', [QuizAuthoringController::class, 'show'], [AuthMiddleware::class]);
+$router->post('/teach/quizzes/{id}/questions', [QuizAuthoringController::class, 'addQuestion'], [AuthMiddleware::class, CsrfMiddleware::class]);
+$router->post('/teach/quizzes/{id}/delete', [QuizAuthoringController::class, 'deleteQuiz'], [AuthMiddleware::class, CsrfMiddleware::class]);
+$router->post('/teach/quizzes/{quizId}/questions/{questionId}/delete', [QuizAuthoringController::class, 'deleteQuestion'], [AuthMiddleware::class, CsrfMiddleware::class]);
+
+/* Email Verification */
+$router->get('/verify-notice', [AuthController::class, 'verifyNotice']);
+$router->get('/verify-email', [AuthController::class, 'verifyEmail']);
+$router->post('/verify-email/resend', [AuthController::class, 'resendVerification'], [AuthMiddleware::class, CsrfMiddleware::class]);
 
 $router->dispatch(new Request());

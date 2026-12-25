@@ -12,4 +12,6 @@ return [
     'password_options' => [],
     'login_max_attempts' => 5,
     'login_lockout_seconds' => 900,
+    'register_max_attempts' => 10,
+    'register_lockout_seconds' => 3600,
 ];

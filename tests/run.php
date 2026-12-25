@@ -66,14 +66,19 @@ if ($health->failed > 0) {
 /* ---------- Role suites ---------- */
 
 $suites = [
-    'Hash'       => __DIR__ . '/test_hashes.php',
-    'Validator'  => __DIR__ . '/test_validator.php',
-    'Sanitizer'  => __DIR__ . '/test_sanitizer.php',
-    'Roles'      => __DIR__ . '/test_roles.php',
-    'Student'    => __DIR__ . '/test_student.php',
-    'Instructor' => __DIR__ . '/test_instructor.php',
-    'Assistant'  => __DIR__ . '/test_assistant.php',
-    'Admin'      => __DIR__ . '/test_admin.php',
+    'Hash'           => __DIR__ . '/test_hashes.php',
+    'Validator'      => __DIR__ . '/test_validator.php',
+    'Sanitizer'      => __DIR__ . '/test_sanitizer.php',
+    'Roles'          => __DIR__ . '/test_roles.php',
+    'Throttle'       => __DIR__ . '/test_throttle.php',
+    'Student'        => __DIR__ . '/test_student.php',
+    'Instructor'     => __DIR__ . '/test_instructor.php',
+    'Assistant'      => __DIR__ . '/test_assistant.php',
+    'Admin'          => __DIR__ . '/test_admin.php',
+    'AdminFeatures'  => __DIR__ . '/test_admin_features.php',
+    'LessonsQuizzes' => __DIR__ . '/test_lessons_quizzes.php',
+    'SecurityFixes'  => __DIR__ . '/test_security_fixes.php',
+    'EmailVerification' => __DIR__ . '/test_email_verification.php',
 ];
 
 $totalPassed = 0;

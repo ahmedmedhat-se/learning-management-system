@@ -56,7 +56,7 @@ final class EnrollmentController extends Controller
             $enrollments = Enrollment::pendingAll();
         }
 
-        $this->view('enrollments/pending', [
+        $this->view('enrollments/index', [
             'title' => 'Enrollment requests',
             'enrollments' => $enrollments,
         ]);
@@ -64,16 +64,7 @@ final class EnrollmentController extends Controller
 
     public function approve(Request $request, string $id): void
     {
-        $role = (string) Session::get('user_role', Role::STUDENT);
-        if ($role !== Role::INSTRUCTOR && $role !== Role::ADMIN) {
-            http_response_code(403);
-            $this->view('errors/error', [
-                'title' => 'Forbidden',
-                'code' => 403,
-                'message' => 'Only instructors and administrators can approve enrollments.',
-            ]);
-            return;
-        }
+        $this->authorizeReview((int) $id);
 
         $actorId = (int) Session::get('user_id');
         if (!Enrollment::approve((int) $id, $actorId)) {
@@ -87,16 +78,7 @@ final class EnrollmentController extends Controller
 
     public function reject(Request $request, string $id): void
     {
-        $role = (string) Session::get('user_role', Role::STUDENT);
-        if ($role !== Role::INSTRUCTOR && $role !== Role::ADMIN) {
-            http_response_code(403);
-            $this->view('errors/error', [
-                'title' => 'Forbidden',
-                'code' => 403,
-                'message' => 'Only instructors and administrators can reject enrollments.',
-            ]);
-            return;
-        }
+        $this->authorizeReview((int) $id);
 
         $actorId = (int) Session::get('user_id');
         if (!Enrollment::reject((int) $id, $actorId)) {
@@ -106,5 +88,42 @@ final class EnrollmentController extends Controller
 
         Flash::set('success', 'Enrollment rejected.');
         $this->redirect('/enrollments');
+    }
+
+    private function authorizeReview(int $enrollmentId): void
+    {
+        $role = (string) Session::get('user_role', Role::STUDENT);
+        $actorId = (int) Session::get('user_id');
+
+        if ($role !== Role::INSTRUCTOR && $role !== Role::ADMIN) {
+            http_response_code(403);
+            $this->view('errors/error', [
+                'title' => 'Forbidden',
+                'code' => 403,
+                'message' => 'Only instructors and administrators can review enrollments.',
+            ]);
+            exit;
+        }
+
+        if ($role === Role::ADMIN) {
+            return;
+        }
+
+        $enrollment = Enrollment::find($enrollmentId);
+        if (!$enrollment) {
+            Flash::set('danger', 'Enrollment not found.');
+            $this->redirect('/enrollments');
+        }
+
+        $course = Course::find((int) $enrollment['course_id']);
+        if (!$course || (int) $course['instructor_id'] !== $actorId) {
+            http_response_code(403);
+            $this->view('errors/error', [
+                'title' => 'Forbidden',
+                'code' => 403,
+                'message' => 'You cannot review enrollment for a course you do not own.',
+            ]);
+            exit;
+        }
     }
 }

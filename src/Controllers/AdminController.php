@@ -5,6 +5,7 @@ namespace App\Controllers;
 
 use App\Core\Controller;
 use App\Core\CourseStatus;
+use App\Core\Database;
 use App\Core\Request;
 use App\Core\Role;
 use App\Core\Session;
@@ -194,5 +195,40 @@ final class AdminController extends Controller
         }
         Flash::set('success', 'Course rejected.');
         $this->redirect('/admin');
+    }
+
+    public function unlockUser(Request $request, string $id): void
+    {
+        $user = User::find((int) $id);
+        if (!$user) {
+            Flash::set('danger', 'User not found.');
+            $this->redirect('/admin');
+        }
+
+        Database::connection()
+            ->prepare('DELETE FROM login_attempts WHERE email = :email')
+            ->execute(['email' => strtolower((string) $user['email'])]);
+
+        Flash::set('success', 'Login attempts cleared for ' . $user['name'] . '.');
+        $this->redirect('/admin');
+    }
+
+    public function auditLog(Request $request): void
+    {
+        $entries = Database::connection()
+            ->query(
+                'SELECT a.*, u.name AS target_name, u.email AS target_email, c.name AS actor_name
+                 FROM role_audit a
+                 JOIN users u ON u.id = a.user_id
+                 JOIN users c ON c.id = a.changed_by
+                 ORDER BY a.created_at DESC
+                 LIMIT 200'
+            )
+            ->fetchAll();
+
+        $this->view('admin/audit', [
+            'title' => 'Audit log',
+            'entries' => $entries,
+        ]);
     }
 }

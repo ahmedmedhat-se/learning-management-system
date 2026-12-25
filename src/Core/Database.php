@@ -30,6 +30,7 @@ final class Database
                     PDO::ATTR_EMULATE_PREPARES => false,
                     PDO::ATTR_STRINGIFY_FETCHES => false,
                 ]);
+                self::$instance->exec("SET time_zone = '+00:00'");
             } catch (PDOException $e) {
                 error_log('Database connection failed: ' . $e->getMessage());
                 http_response_code(503);

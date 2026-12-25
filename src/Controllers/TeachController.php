@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace App\Controllers;
@@ -175,5 +176,83 @@ final class TeachController extends Controller
         CourseAssistant::remove((int) $courseId, (int) $assistantId);
         Flash::set('success', 'Assistant removed.');
         $this->redirect('/teach');
+    }
+
+    public function editCourse(Request $request, string $id): void
+    {
+        $this->requireInstructor();
+
+        $course = Course::find((int) $id);
+        if (!$course || (int) $course['instructor_id'] !== (int) Session::get('user_id')) {
+            http_response_code(403);
+            exit('Forbidden.');
+        }
+
+        $this->view('teach/course_edit', [
+            'title' => 'Edit course',
+            'course' => $course,
+        ]);
+    }
+
+    public function updateCourse(Request $request, string $id): void
+    {
+        $this->requireInstructor();
+
+        $course = Course::find((int) $id);
+        if (!$course || (int) $course['instructor_id'] !== (int) Session::get('user_id')) {
+            http_response_code(403);
+            exit('Forbidden.');
+        }
+
+        $title = Sanitizer::string($request->input('title'));
+        $description = Sanitizer::string($request->input('description'));
+
+        $validator = (new Validator(['title' => $title, 'description' => $description]))
+            ->required('title')->max('title', 180)
+            ->required('description');
+
+        if ($validator->fails()) {
+            Flash::set('danger', 'Please provide a valid title and description.');
+            $this->redirect('/teach/courses/' . (int) $id . '/edit');
+        }
+
+        \App\Core\Database::connection()
+            ->prepare('UPDATE courses SET title = :title, description = :description WHERE id = :id')
+            ->execute(['title' => $title, 'description' => $description, 'id' => (int) $id]);
+
+        Flash::set('success', 'Course updated.');
+        $this->redirect('/teach');
+    }
+
+    public function deleteCourse(Request $request, string $id): void
+    {
+        $this->requireInstructor();
+
+        $course = Course::find((int) $id);
+        if (!$course || (int) $course['instructor_id'] !== (int) Session::get('user_id')) {
+            http_response_code(403);
+            exit('Forbidden.');
+        }
+
+        Course::delete((int) $id);
+        Flash::set('success', 'Course deleted.');
+        $this->redirect('/teach');
+    }
+
+    public function lessons(Request $request, string $id): void
+    {
+        $this->requireInstructor();
+
+        $course = Course::find((int) $id);
+        if (!$course || (int) $course['instructor_id'] !== (int) Session::get('user_id')) {
+            http_response_code(403);
+            exit('Forbidden.');
+        }
+
+        $this->view('teach/lessons', [
+            'title' => 'Lessons · ' . $course['title'],
+            'course' => $course,
+            'lessons' => Lesson::byCourse((int) $id),
+        ]);
     }
 }
