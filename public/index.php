@@ -44,11 +44,11 @@ $router = new Router();
 /* Public */
 $router->get('/', [CourseController::class, 'catalog']);
 $router->get('/login', [AuthController::class, 'showLogin']);
-$router->post('/login', [AuthController::class, 'login']);
+$router->post('/login', [AuthController::class, 'login'], [CsrfMiddleware::class]);
 $router->get('/register', [AuthController::class, 'showRegister']);
-$router->post('/register', [AuthController::class, 'register']);
+$router->post('/register', [AuthController::class, 'register'], [CsrfMiddleware::class]);
 $router->get('/pending', [AuthController::class, 'pending']);
-$router->post('/logout', [AuthController::class, 'logout'], [AuthMiddleware::class]);
+$router->post('/logout', [AuthController::class, 'logout'], [AuthMiddleware::class, CsrfMiddleware::class]);
 
 /* Dashboard */
 $router->get('/dashboard', [DashboardController::class, 'index'], [AuthMiddleware::class]);
