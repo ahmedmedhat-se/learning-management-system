@@ -1,541 +1,550 @@
 # Learning Management System
-A lightweight **Learning Management System** built with **PHP 8.1+**, **MySQL**, and a custom **Model–View–Controller (MVC)** architecture. LMS provides a foundation for course discovery, student enrollment, lessons, quizzes, instructor workflows, and administrative access.
+A full-stack Learning Management System built with **PHP 8.2**, **MySQL**, **Bootstrap 5.3** and **vanilla JavaScript** on a custom MVC framework, with no Composer or third-party PHP packages.
 
-The project uses native PHP and PDO rather than a third-party application framework. Its backend is organized into framework primitives, application modules, middleware, security utilities, and database scripts.
+It supports four roles with approval workflows, course authoring, quizzes, enrollment, gated file downloads, rate limiting, email verification and an audit trail.
 
-> **Project status:** Core backend release. The frontend views are maintained separately from the backend implementation described here.
-> Developed by: Ahmed Medhat Ramadan
+> Developed by **Ahmed Medhat Ramadan**
 
----
 ## Contents
 - [Features](#features)
 - [Technology stack](#technology-stack)
-- [Architecture overview](#architecture-overview)
+- [System architecture](#system-architecture)
 - [Request lifecycle](#request-lifecycle)
-- [Application modules](#application-modules)
+- [Roles and permissions](#roles-and-permissions)
+- [Core workflows](#core-workflows)
+- [File management](#file-management)
 - [Database design](#database-design)
 - [Security](#security)
-- [Requirements](#requirements)
+- [Design decisions](#design-decisions)
 - [Installation](#installation)
 - [Configuration](#configuration)
-- [Database installation and seeding](#database-installation-and-seeding)
 - [Routes](#routes)
 - [Testing](#testing)
 - [Project structure](#project-structure)
-- [Development notes](#development-notes)
-- [License](#license)
+- [Limitations and roadmap](#limitations-and-roadmap)
 
----
 ## Features
-### Learning and course access
-- Browse the published course catalog.
-- View course details, lessons, and associated quizzes.
-- Register and authenticate user accounts.
-- Enroll students in courses.
-- Access an authenticated student dashboard.
-- Submit quiz attempts and view results.
-
-### Instructor workflows
-- View courses owned by the authenticated instructor.
-- Create courses in draft state.
-- Publish owned courses.
-- Add lessons to owned courses.
-- Enforce ownership checks before instructor operations.
-
-### Administration
-- Restrict the administration area to users with the `admin` role.
-- View user and course records through the administrative controller.
-
-### Backend foundation
-- Custom MVC application structure.
-- PSR-4 autoloading for the `App\` namespace.
-- Centralized configuration and database access.
-- Request routing with path parameters and middleware.
-- Validation, session handling, flash messages, and JSON responses.
-- Installation, database seeding, and automated checks.
-
----
-## Technology stack
-| Component | Technology |
+| Area | Highlights |
 |---|---|
-| Language | PHP 8.1+ |
-| Programming style | Object-oriented PHP with strict types |
-| Architecture | Custom MVC |
-| Database | MySQL / MariaDB |
-| Database access | PDO and prepared statements |
-| Web server | Apache (XAMPP supported) |
-| Autoloading | PSR-4 |
-| Password hashing | Argon2id |
-| Tests | Project test runner in `tests/run.php` |
+| Accounts | Registration, email verification, admin approval, suspension, profile and avatar, moderated name changes |
+| Courses | Authoring, admin review, publish and unpublish, lessons, searchable catalog |
+| Learning | Enrollment requests, multiple-choice quizzes, scoring, progress dashboard |
+| Materials | Upload by teaching assistants, access-controlled download |
+| Administration | User and course management, assistant assignment, login unlock, audit log |
+| Interface | Mobile-first Bootstrap UI, role-aware navigation, client-side validation, accessibility basics |
 
-No third-party PHP framework is required.
+## Technology stack
+| Layer | Technology |
+|---|---|
+| Backend | PHP 8.2, strict types, OOP, custom MVC |
+| Database | MySQL (InnoDB, utf8mb4), PDO prepared statements |
+| Frontend | Server-rendered PHP views, Bootstrap 5.3.3, Bootstrap Icons, vanilla JS |
+| Server | Apache (XAMPP supported), no `mod_rewrite` needed |
+| Autoloading | PSR-4 through `spl_autoload_register` (`App\` → `src/`) |
+| Passwords | Argon2id |
+| Tests | Custom model-level and HTTP-level runners |
 
----
-## Architecture overview
-LMS is organized in layers. The public front controller receives HTTP requests, the core layer handles application infrastructure, middleware applies request-level controls, controllers coordinate application use cases, models access persistent data, and the database stores application records.
+## System architecture
+A single front controller passes each request through routing and middleware into a layered MVC application.
 
 ```mermaid
 flowchart TB
-    Client["Browser / HTTP Client"]
-    Apache["Apache Web Server"]
-    Public["public/index.php<br/>Front Controller"]
-    App["Core App Bootstrap"]
-    Router["Core Router"]
-    Middleware["Middleware<br/>Authentication · CSRF"]
-    Controllers["Controllers<br/>Auth · Courses · Lessons<br/>Quizzes · Teaching · Admin"]
-    Models["Models<br/>User · Course · Lesson<br/>Enrollment · Quiz · Attempt"]
-    Security["Security Services<br/>CSRF · Hash · Sanitizer"]
-    Core["Core Services<br/>Request · Response · Session<br/>Validator · View · Database"]
-    DB[("MySQL / MariaDB")]
+    Browser["Browser"]
+    CDN["CDNs: jsDelivr and Google Fonts"]
 
-    Client --> Apache --> Public --> App --> Router
-    Router --> Middleware --> Controllers
-    Controllers --> Models
-    Controllers --> Security
-    Controllers --> Core
-    Models --> Core
-    Core --> DB
+    subgraph Server["Apache + PHP 8.2"]
+        Front["public/index.php<br/>Front controller"]
+        App["App::boot<br/>Config, session, headers, errors"]
+        Router["Router"]
+        MW["Middleware<br/>Auth, Role, CSRF"]
+        Ctl["Controllers (11)"]
+        Models["Models (10)"]
+        Views["Views and layout"]
+        Sec["Security<br/>Csrf, Hash, Sanitizer"]
+        Sup["Support<br/>Flash, Mailer, Paginator"]
+    end
+
+    DB[("MySQL")]
+    Files[/"storage/materials"/]
+    Avatars[/"public/uploads/avatars"/]
+    Logs[/"storage/logs"/]
+
+    Browser -->|"index.php?route=/path"| Front
+    Browser -.->|"CSS, JS, fonts"| CDN
+    Front --> App --> Router --> MW --> Ctl
+    Ctl --> Models --> DB
+    Ctl --> Views --> Browser
+    Ctl --> Sec
+    Ctl --> Sup
+    Ctl --> Files
+    Ctl --> Avatars
+    Sup --> Logs
+    App --> Logs
 ```
 
 ### Layer responsibilities
-| Layer | Responsibility |
+| Path | Responsibility |
 |---|---|
-| `public/` | Web entry point and HTTP request handoff |
-| `src/Core/` | Application bootstrap, routing, requests, responses, sessions, validation, views, and database connection |
-| `src/Controllers/` | Application workflows and request coordination |
-| `src/Models/` | Database queries and persistence operations |
-| `src/Middleware/` | Authentication and CSRF request checks |
-| `src/Security/` | Password hashing, CSRF token handling, and input sanitization |
-| `src/Support/` | Shared support utilities such as flash messages |
-| `config/` | Environment-driven application, database, and security settings |
-| `database/` | SQL schema and seed data |
-| `bin/` | Installation entry point |
-| `tests/` | Automated backend checks |
-| `storage/logs/` | Application error logs |
+| `src/Core/` | Bootstrap, routing, request and response, sessions, views, validation, database, roles, course status, throttling |
+| `src/Controllers/` | Use cases and authorization checks |
+| `src/Models/` | Persistence through PDO |
+| `src/Middleware/` | Authentication, role and CSRF gates |
+| `src/Security/` | CSRF tokens, password hashing, input cleaning |
+| `src/Support/` | Flash messages, mail, pagination |
+| `views/` | Layout, partials and feature templates |
 
----
+### Controllers and models
+```mermaid
+flowchart LR
+    subgraph Identity
+        AC["Auth, Profile, Admin"] --> IM["User, EmailVerification, LoginAttempt"]
+    end
+    subgraph Learning
+        LC["Dashboard, Course, Enrollment,<br/>Lesson, Quiz"] --> LM["Course, Lesson, Enrollment,<br/>Quiz, Attempt"]
+    end
+    subgraph Authoring
+        TC["Teach, QuizAuthoring, Assistant"] --> TM["Course, Lesson, Quiz,<br/>CourseMaterial, CourseAssistant"]
+    end
+```
+
 ## Request lifecycle
-All application requests are routed through the front controller. The router matches the HTTP method and path, runs the middleware assigned to the route, and dispatches the matching controller action.
-
 ```mermaid
 sequenceDiagram
     autonumber
     actor User
-    participant Apache
-    participant Front as public/index.php
-    participant App as Core App
+    participant Front as index.php
     participant Router
     participant MW as Middleware
-    participant Controller
+    participant Ctl as Controller
     participant Model
-    participant DB as Database
-    participant View
+    participant DB as MySQL
 
-    User->>Apache: HTTP request
-    Apache->>Front: Rewrite to front controller
-    Front->>App: Bootstrap application
-    App->>Router: Register and dispatch routes
-    Router->>MW: Execute route middleware
-    alt Middleware rejects request
-        MW-->>User: Redirect or HTTP error
-    else Request is allowed
-        MW->>Controller: Dispatch action
-        Controller->>Model: Execute application operation
-        Model->>DB: PDO prepared query
-        DB-->>Model: Result
-        Model-->>Controller: Model data
-        Controller->>View: Render response
-        View-->>User: HTML response
+    User->>Front: Request with ?route=
+    Front->>Front: App boot (session, security headers)
+    Front->>Router: dispatch(Request)
+    alt No route matches
+        Router-->>User: 404 error page
+    else Route matches
+        Router->>MW: Run middleware chain
+        alt Rejected
+            MW-->>User: Redirect or 403
+        else Allowed
+            Router->>Ctl: Call action
+            Ctl->>Model: Domain operation
+            Model->>DB: Prepared statement
+            DB-->>Model: Rows
+            Model-->>Ctl: Data
+            Ctl-->>User: Rendered view, redirect or download
+        end
     end
 ```
 
-For JSON endpoints, the controller can use the response helper instead of rendering a view. Requests that do not match a registered route receive a 404 response.
-
----
-## Application modules
-### Core
-The `src/Core/` directory contains the framework-level building blocks:
-
-| Class | Responsibility |
-|---|---|
-| `App` | Loads configuration, sets the timezone, registers error and exception handlers, and starts the session |
-| `Controller` | Provides shared view, redirect, back, and JSON helpers |
-| `Database` | Provides the PDO database connection |
-| `Model` | Base model with common database operations |
-| `Request` | Exposes HTTP method, path, input, filtered input, and client IP |
-| `Response` | Provides redirect and JSON response helpers |
-| `Router` | Registers GET/POST routes, matches route parameters, and runs middleware |
-| `Session` | Manages secure sessions and session data |
-| `Validator` | Provides fluent input validation rules |
-| `View` | Renders templates and layouts and escapes output |
-
-### Controllers
-Controllers coordinate application workflows:
-
-- **`AuthController`** — login, registration, and logout.
-- **`DashboardController`** — current user's enrollments and quiz attempts.
-- **`CourseController`** — course catalog, course details, and enrollment.
-- **`LessonController`** — lesson access.
-- **`QuizController`** — quiz display, submission, scoring, and results.
-- **`TeachController`** — instructor course and lesson operations.
-- **`AdminController`** — administrator-only user and course views.
-
-### Models
-Models encapsulate data access:
-- **`User`** — user lookup, account creation, and password hashing.
-- **`Course`** — published courses, instructor relationships, course creation, and updates.
-- **`Lesson`** — lessons associated with a course.
-- **`Enrollment`** — enrollment checks, idempotent enrollment, and user enrollment listings.
-- **`Quiz`** — course quizzes and quiz questions.
-- **`Attempt`** — quiz attempt creation and user attempt history.
-
-### Middleware and security services
-- `AuthMiddleware` requires an authenticated session.
-- `CsrfMiddleware` verifies tokens on state-changing HTTP methods.
-- `Csrf` generates and verifies session-backed CSRF tokens.
-- `Hash` wraps password hashing and verification.
-- `Sanitizer` provides basic input normalization helpers.
-- `Flash` stores one-time session messages.
-
----
-
-## Database design
-The schema uses InnoDB tables, `utf8mb4`, foreign-key relationships, and indexes for common lookup paths.
+`AuthMiddleware` reloads the user on every request, so a suspension or role change applies on the next click.
 
 ```mermaid
+flowchart TD
+    A["Protected request"] --> B{"Signed in?"}
+    B -->|No| L["Redirect /login"]
+    B -->|Yes| C{"Idle timeout exceeded?"}
+    C -->|Yes| D["Destroy session, redirect /login"]
+    C -->|No| E{"User still exists?"}
+    E -->|No| D
+    E -->|Yes| F["Refresh role and status"]
+    F --> G{"Exempt path?"}
+    G -->|Yes| OK["Continue to controller"]
+    G -->|No| H{"Status active?"}
+    H -->|No| P["Redirect /pending"]
+    H -->|Yes| I{"Role allowed?"}
+    I -->|No| X["403"]
+    I -->|Yes| OK
+```
+
+## Roles and permissions
+| Capability | Student | Teaching assistant | Instructor | Admin |
+|---|:---:|:---:|:---:|:---:|
+| Enroll in courses | ✅ | | | |
+| Author courses, lessons, quizzes | | | ✅ (own) | |
+| Upload and manage materials | | ✅ (assigned) | | |
+| Download materials | ✅ (approved enrollment) | ✅ (assigned) | ✅ (own) | ✅ |
+| Review enrollments | | | ✅ (own) | ✅ |
+| Assign assistants | | | ✅ (own) | ✅ |
+| Approve users and courses | | | | ✅ |
+| View audit log | | | | ✅ |
+
+## Core workflows
+### Registration and activation
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User
+    participant App as LMS
+    participant DB as MySQL
+    actor Admin
+
+    User->>App: Register (CSRF and throttle checked)
+    App->>DB: Create pending student
+    App->>DB: Store token (24 h TTL)
+    App-->>User: Email link and verify notice
+    User->>App: Open verification link
+    App->>DB: Set email_verified_at, mark token used
+    App-->>User: Pending approval page
+    Admin->>App: Approve and choose role
+    App->>DB: Activate user, write audit row
+    User->>App: Open dashboard
+    App-->>User: Role-specific dashboard
+```
+
+### Account states
+```mermaid
+stateDiagram-v2
+    [*] --> pending : register
+    pending --> active : admin approves
+    active --> suspended : admin suspends
+    suspended --> active : admin reactivates
+```
+
+Email verification is tracked separately in `email_verified_at`.
+
+### Course publication
+```mermaid
+stateDiagram-v2
+    [*] --> Pending : instructor creates
+    Pending --> Approved : admin approves
+    Pending --> Rejected : admin rejects
+    Approved --> Published : instructor publishes
+    Published --> Approved : instructor unpublishes
+    Published --> Rejected : admin rejects
+```
+
+The catalog lists only courses that are both `approved` and `published`.
+
+### Enrollment and learning
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Student
+    participant App as LMS
+    actor Reviewer as Instructor or Admin
+
+    Student->>App: Request enrollment
+    App->>App: Check role, course status and duplicates
+    App-->>Student: Pending
+    Reviewer->>App: Approve or reject
+    App->>App: Check course ownership (admin bypasses)
+    alt Approved
+        Student->>App: Open lessons, materials, quizzes
+        Student->>App: Submit quiz
+        App->>App: Score on the server and save attempt
+        App-->>Student: Result
+    else Rejected
+        App-->>Student: No material access
+    end
+```
+
+### Name change moderation
+```mermaid
+flowchart LR
+    A["User submits new name"] --> B{"Admin?"}
+    B -->|Yes| C["Update name at once"]
+    B -->|No| D["Save as pending_name"]
+    D --> E{"Admin review"}
+    E -->|Approve| C
+    E -->|Reject| F["Clear pending_name"]
+```
+
+### Login throttling
+```mermaid
+flowchart TD
+    A["Login attempt"] --> B{"5 recent failures for<br/>this email or IP?"}
+    B -->|Yes| C["Locked for up to 15 minutes"]
+    B -->|No| D{"Password correct?"}
+    D -->|No| E["Record failure"]
+    D -->|Yes| F["Record success, clear failures"]
+    F --> G["Regenerate session ID"]
+```
+
+Registration is limited to 10 attempts per hour per IP.
+
+## File management
+Course materials live outside the web root and are served only after an access check.
+
+```mermaid
+flowchart TD
+    subgraph Upload
+        U["Assistant uploads"] --> V{"Assigned to course?"}
+        V -->|No| R["Reject"]
+        V -->|Yes| W{"10 MB or less and<br/>allowed type?"}
+        W -->|No| R
+        W -->|Yes| S["Random filename in storage/materials"]
+        S --> M[("course_materials")]
+    end
+    subgraph Download
+        Q["GET /materials/id/download"] --> K{"Admin, owner, assigned TA<br/>or approved student?"}
+        K -->|No| Z["403"]
+        K -->|Yes| T["Stream as attachment"]
+    end
+```
+
+Allowed types: pdf, doc, docx, ppt, pptx, xls, xlsx, txt, jpg, png, webp, mp4, mp3. The content type is detected with `finfo`. An uploaded file cannot be replaced; delete it and upload again.
+
+## Database design
+Twelve InnoDB tables with foreign keys (`CASCADE` or `SET NULL`).
+```mermaid
 erDiagram
-    USERS {
+    users ||--o{ email_verifications : verifies
+    users ||--o{ role_audit : "is audited"
+    users ||--o{ courses : instructs
+    users ||--o{ enrollments : requests
+    users ||--o{ quiz_attempts : makes
+    users ||--o{ course_assistants : assists
+    users ||--o{ course_materials : uploads
+    courses ||--o{ lessons : contains
+    courses ||--o{ course_materials : has
+    courses ||--o{ course_assistants : "staffed by"
+    courses ||--o{ enrollments : receives
+    courses ||--o{ quizzes : includes
+    quizzes ||--o{ quiz_questions : contains
+    quizzes ||--o{ quiz_attempts : records
+
+    users {
         int id PK
-        varchar name
-        varchar email UK
-        varchar password
+        string name
+        string pending_name
+        string email UK
+        string password
         enum role
-        timestamp created_at
+        enum status
+        datetime email_verified_at
+        int approved_by FK
     }
-
-    COURSES {
+    courses {
         int id PK
-        varchar title
-        text description
         int instructor_id FK
+        string title
+        enum status
         boolean published
-        timestamp created_at
+        int reviewed_by FK
     }
-
-    LESSONS {
-        int id PK
-        int course_id FK
-        varchar title
-        longtext content
-        int position
-        timestamp created_at
-    }
-
-    ENROLLMENTS {
+    enrollments {
         int id PK
         int user_id FK
         int course_id FK
-        timestamp created_at
+        enum status
+        int reviewed_by FK
     }
-
-    QUIZZES {
+    course_materials {
         int id PK
         int course_id FK
-        varchar title
-        text description
-        timestamp created_at
+        int uploaded_by FK
+        string file_path
+        string file_name
+        string mime_type
     }
-
-    QUIZ_QUESTIONS {
+    course_assistants {
         int id PK
-        int quiz_id FK
-        text question
-        varchar option_a
-        varchar option_b
-        varchar option_c
-        varchar option_d
-        char correct_option
+        int course_id FK
+        int assistant_id FK
+        int assigned_by FK
     }
-
-    QUIZ_ATTEMPTS {
+    quiz_attempts {
         int id PK
         int quiz_id FK
         int user_id FK
         int score
         int total
-        timestamp created_at
     }
-
-    USERS ||--o{ COURSES : instructs
-    USERS ||--o{ ENROLLMENTS : has
-    COURSES ||--o{ ENROLLMENTS : receives
-    COURSES ||--o{ LESSONS : contains
-    COURSES ||--o{ QUIZZES : includes
-    QUIZZES ||--o{ QUIZ_QUESTIONS : contains
-    USERS ||--o{ QUIZ_ATTEMPTS : makes
-    QUIZZES ||--o{ QUIZ_ATTEMPTS : receives
+    login_attempts {
+        int id PK
+        string email
+        string ip
+        enum kind
+        boolean success
+        datetime attempted_at
+    }
 ```
 
-### Table overview
-| Table | Purpose |
-|---|---|
-| `users` | Student, instructor, and administrator accounts |
-| `courses` | Course information and publication state |
-| `lessons` | Ordered lesson content within courses |
-| `enrollments` | Student-to-course enrollment records |
-| `quizzes` | Quizzes associated with courses |
-| `quiz_questions` | Multiple-choice quiz questions and answer options |
-| `quiz_attempts` | Submitted quiz scores and totals |
+`(user_id, course_id)` is unique in `enrollments`, and `(course_id, assistant_id)` is unique in `course_assistants`. `login_attempts` has no foreign keys. The full schema is in `database/schema.sql`.
 
-### Relationship and integrity rules
-- Each course references an instructor in `users`.
-- Lessons and quizzes belong to a course.
-- Quiz questions belong to a quiz.
-- Enrollments connect users and courses.
-- A unique constraint on `(user_id, course_id)` prevents duplicate enrollments.
-- Foreign keys use cascading deletes as defined by the schema.
-- Indexes support published-course, course-content, quiz, and user-attempt lookups.
-
----
 ## Security
-Security controls are applied across the request lifecycle, controllers, models, and configuration.
-
-```mermaid
-flowchart TD
-    Request["Incoming HTTP Request"]
-    Route["Route Matching"]
-    Auth["Authentication Middleware"]
-    CSRF["CSRF Middleware<br/>State-changing methods"]
-    Validate["Input Validation"]
-    Sanitize["Input Sanitization"]
-    Query["PDO Prepared Statements"]
-    Authorize["Role and Ownership Checks"]
-    Escape["Escape Output<br/>View::escape()"]
-    Response["HTTP Response"]
-    Log["Error Log<br/>storage/logs/error.log"]
-
-    Request --> Route --> Auth --> CSRF --> Validate --> Sanitize --> Query
-    Query --> Authorize --> Escape --> Response
-    Request -. "Unhandled error" .-> Log
-```
-
-| Security concern | Implementation |
+| Concern | Control |
 |---|---|
-| SQL injection | PDO prepared statements for SQL operations |
-| Cross-site scripting (XSS) | Escape rendered output with `View::escape()` |
-| Cross-site request forgery (CSRF) | Session-backed token, hidden form field, and middleware verification using `hash_equals()` |
-| Password storage | Argon2id through `password_hash()` and `password_verify()` |
-| Session fixation | Regenerate the session ID after authentication |
-| Session cookie exposure | HTTP-only and SameSite cookie settings; secure flag configurable for HTTPS |
-| Unauthorized access | Authentication middleware on protected routes |
-| Privilege escalation | Admin role checks and instructor ownership checks |
-| Information disclosure | Production debug mode disabled; errors logged rather than displayed |
-| Database connection failure | Generic service-unavailable response |
-| Clickjacking and MIME sniffing | `X-Frame-Options` and `X-Content-Type-Options` headers |
-| Directory listing | Apache `Options -Indexes` |
+| SQL injection | PDO prepared statements, emulation disabled |
+| XSS | `View::escape()` on output, input cleaning, Content-Security-Policy |
+| CSRF | Session token on POST routes, compared with `hash_equals()`, 403 on failure |
+| Passwords | Argon2id, minimum 8 characters |
+| Sessions | ID regeneration on login and registration, HTTP-only and SameSite=Lax cookies, idle timeout |
+| Authorization | Role middleware, role and ownership checks in controllers, no self-demotion or self-suspension |
+| Uploads | Content sniffing, type allowlist, size cap, random names, storage outside `public/` |
+| Brute force | Login and registration throttling, admin unlock |
+| Headers | CSP, `nosniff`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` |
+| Errors | Logged to `storage/logs/error.log`; stack traces only in debug mode |
+| Accountability | `role_audit` records role and status changes |
 
-**Deployment note:** The seeded administrator account is for local development only. Change its password or remove the account before exposing the application to other users. Use HTTPS in production and configure the session cookie's secure flag accordingly.
+For production: enable HTTPS and the secure cookie flag, turn debug off, use a least-privilege database user and configure real mail delivery.
 
----
-## Requirements
-- PHP **8.1 or newer**.
-- MySQL or MariaDB with InnoDB support.
-- Apache with `mod_rewrite` enabled.
-- PHP PDO and the relevant database driver (`pdo_mysql` for MySQL).
-- PHP CLI for installation, seeding, and tests.
-- XAMPP is suitable for local development on Windows.
+## Design decisions
+| Decision | Reason | Trade-off |
+|---|---|---|
+| Custom MVC, no Composer | Transparent, dependency-free code | Framework features are maintained by hand |
+| Query-string routing | Works without `.htaccess` or `mod_rewrite` | No pretty URLs |
+| Server-rendered views | Simple delivery, little JavaScript | No REST API |
+| Materials outside `public/` | Every download is authorized | Files pass through PHP |
+| Status reload per request | Suspension takes effect immediately | One extra query per protected request |
+| UTC database sessions | PHP and MySQL timestamps agree | Local display needs conversion |
 
----
 ## Installation
-### 1. Place the project in XAMPP
-Copy or clone the project into your XAMPP web directory:
-```bash
-C:\xampp\htdocs\learning-management-system
-```
+### Requirements
+- PHP 8.2+ with `pdo_mysql`, `fileinfo`, Argon2 support, and `curl` for HTTP tests
+- MySQL with InnoDB
+- Apache (XAMPP works)
+- `upload_max_filesize` and `post_max_size` in `php.ini` large enough for 10 MB uploads (for example `12M`)
 
-### 2. Start services
-Open the XAMPP Control Panel and start:
-- Apache
-- MySQL
+### Steps (XAMPP on Windows)
+1. Copy the project to `C:\xampp\htdocs\learning-management-system`.
+2. Start **Apache** and **MySQL** in the XAMPP Control Panel.
+3. Create the database and import the schema from **Command Prompt** in the project folder:
 
-Ensure Apache's rewrite module is enabled.
+   ```bat
+   C:\xampp\mysql\bin\mysql.exe -u root -e "CREATE DATABASE IF NOT EXISTS learning_management_system CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+   C:\xampp\mysql\bin\mysql.exe -u root learning_management_system < database\schema.sql
+   ```
 
-### 3. Configure the database
-Set the database connection values in the environment or in the project's configuration defaults. See [Configuration](#configuration).
+4. Make sure `storage/logs/`, `storage/materials/` and `public/uploads/avatars/` are writable.
+5. Open `http://localhost/learning-management-system/public/`.
+6. Register your own account, then promote it to the first admin:
 
-### 4. Run the installer
-From the project root, execute:
+   ```sql
+   UPDATE users
+   SET role = 'admin', status = 'active', email_verified_at = UTC_TIMESTAMP()
+   WHERE email = 'you@example.com';
+   ```
 
-```bash
-C:\xampp\php\php.exe bin\install.php
-```
+Without SMTP, verification links can be copied from `storage/logs/mail.log`.
 
-The installer reads `database/schema.sql` and creates the database tables using the configured database connection.
-
-### 5. Seed the initial administrator
-Run:
-```bash
-C:\xampp\php\php.exe database\seed.php
-```
-
-The seed script creates the initial administrator account if it does not already exist.
-
-### 6. Open the application
-Visit:
-```bash
-http://localhost/learning-management-system/public/
-```
-
-If you use a different project folder name, adjust the URL and Apache rewrite configuration to match it.
-
----
 ## Configuration
-Configuration is separated by responsibility:
-| File | Purpose |
+| File | Settings |
 |---|---|
-| `config/app.php` | Application name, environment, debug mode, base URL, and timezone |
-| `config/database.php` | Database driver, host, port, database name, username, password, charset, and collation |
-| `config/security.php` | Session name and lifetime, cookie settings, CSRF token name, password algorithm/options, and login-attempt limits |
+| `config/app.php` | Name, environment, debug, URL, timezone, mail sender, TTL |
+| `config/database.php` | Host, port, database, username, password, charset |
+| `config/security.php` | Session, cookie, CSRF, password algorithm, throttle limits |
 
-Environment variables should be used for deployment-specific values rather than committing production secrets.
+Settings such as `APP_URL` can come from environment variables, with local defaults as fallback. Do not commit real credentials.
 
-Typical database environment variables:
-```bash
-DB_HOST=127.0.0.1
-DB_PORT=
-DB_NAME=learning_management_system
-DB_USER=root
-DB_PASS=
-```
-
-Use a dedicated database user with only the permissions required by the application in production. Do not commit real credentials to version control.
-
----
-## Database installation and seeding
-The database scripts are:
-- `database/schema.sql` — creates the LMS tables, constraints, and indexes.
-- `database/seed.php` — inserts the initial administrator when it does not already exist.
-- `bin/install.php` — executes the schema using the configured database connection.
-
-### Default local administrator
-The seed configuration specified for this project is:
-| Field | Value |
-|---|---|
-| Email | `admin@lms.test` |
-| Password | `Password123!` |
-
-This is a development credential, not a production password. Change it immediately before any shared or public deployment.
-
----
 ## Routes
-The following routes are registered by the front controller.
-| Method | Route | Access | Purpose |
-|---|---|---|---|
-| GET | `/` | Public | Home page |
-| GET | `/login` | Public | Login form |
-| POST | `/login` | Public + CSRF | Authenticate |
-| GET | `/register` | Public | Registration form |
-| POST | `/register` | Public + CSRF | Create an account |
-| GET | `/courses` | Public | Published course catalog |
-| GET | `/courses/{id}` | Public | Course details |
-| GET | `/dashboard` | Authenticated | Student dashboard |
-| GET | `/lessons/{id}` | Authenticated | Lesson details |
-| GET | `/quizzes/{id}` | Authenticated | Quiz page |
-| POST | `/quizzes/{id}/submit` | Authenticated + CSRF | Submit a quiz attempt |
-| GET | `/quizzes/{id}/result/{attemptId}` | Authenticated | View an attempt result |
-| POST | `/courses/{id}/enroll` | Authenticated + CSRF | Enroll in a course |
-| GET | `/teach` | Authenticated | Instructor workspace |
-| POST | `/teach/courses` | Authenticated + CSRF | Create a draft course |
-| POST | `/teach/courses/{id}/publish` | Authenticated + CSRF | Publish an owned course |
-| POST | `/teach/lessons` | Authenticated + CSRF | Create a lesson |
-| GET | `/admin` | Authenticated; admin role | Administrative overview |
-| POST | `/logout` | Authenticated + CSRF | End the session |
+All paths are used as `public/index.php?route=/path`. Every POST route requires a CSRF token.
 
-The route table describes the intended application endpoints. The actual route definitions and middleware assignments are maintained in `public/index.php`.
+| Access | Routes |
+|---|---|
+| Public | `GET /` · `GET, POST /login` · `GET, POST /register` · `GET /pending` · `GET /verify-notice` · `GET /verify-email` |
+| Signed in | `POST /logout` · `POST /verify-email/resend` · `GET, POST /profile` · `POST /profile/avatar/remove` |
+| Active user | `GET /dashboard` · `GET /courses` · `GET /courses/{id}` · `GET /lessons/{id}` · `GET /quizzes/{id}` · `POST /quizzes/{id}/submit` · `GET /quizzes/{id}/result/{attemptId}` · `GET /materials/{materialId}/download` |
+| Student | `POST /courses/{id}/enroll` |
+| Instructor or admin | `GET /enrollments` · `POST /enrollments/{id}/approve` · `POST /enrollments/{id}/reject` |
 
----
+<details>
+<summary><strong>Instructor routes</strong></summary>
+
+| Method | Route |
+|---|---|
+| GET | `/teach` |
+| POST | `/teach/courses` |
+| GET | `/teach/courses/{id}/edit` |
+| POST | `/teach/courses/{id}` |
+| POST | `/teach/courses/{id}/delete` |
+| GET | `/teach/courses/{id}/lessons` |
+| POST | `/teach/courses/{id}/publish` |
+| POST | `/teach/courses/{id}/unpublish` |
+| POST | `/teach/lessons` |
+| POST | `/teach/courses/{courseId}/assistants` |
+| POST | `/teach/courses/{courseId}/assistants/{assistantId}/remove` |
+| GET, POST | `/teach/quizzes` |
+| GET | `/teach/quizzes/{id}` |
+| POST | `/teach/quizzes/{id}/questions` |
+| POST | `/teach/quizzes/{id}/delete` |
+| POST | `/teach/quizzes/{quizId}/questions/{questionId}/delete` |
+
+</details>
+
+<details>
+<summary><strong>Teaching assistant routes</strong></summary>
+
+| Method | Route |
+|---|---|
+| GET | `/assistant` |
+| POST | `/assistant/upload` |
+| GET | `/assistant/materials/{id}/edit` |
+| POST | `/assistant/materials/{id}` |
+| POST | `/assistant/materials/{id}/delete` |
+
+</details>
+
+<details>
+<summary><strong>Admin routes</strong></summary>
+
+| Method | Route |
+|---|---|
+| GET | `/admin` |
+| GET | `/admin/audit` |
+| POST | `/admin/users/{id}/approve` |
+| POST | `/admin/users/{id}/role` |
+| POST | `/admin/users/{id}/status` |
+| POST | `/admin/users/{id}/unlock` |
+| POST | `/admin/users/{id}/name/approve` |
+| POST | `/admin/users/{id}/name/reject` |
+| POST | `/admin/courses/{id}/approve` |
+| POST | `/admin/courses/{id}/reject` |
+| GET, POST | `/admin/assistants` |
+| POST | `/admin/assistants/{courseId}/{assistantId}/remove` |
+
+</details>
+
 ## Testing
-Run the backend test suite from the project root:
 ```bash
-php tests/run.php
+php tests/run.php        # model-level tests
+php tests/http/run.php   # HTTP tests (Apache must be running)
 ```
-The test runner boots the application and checks core behavior, including:
-- Password hash and verification round-trip.
-- Rejection of an incorrect password.
-- Email validation.
-- Required-field validation.
 
-The test environment must have the PHP extensions required by the configured test setup. If the test suite uses SQLite, enable `pdo_sqlite` in the active CLI `php.ini`.
+| Layer | Assertions | Coverage |
+|---|---:|---|
+| Model | 224 | Hashing, validation, roles, throttling, role workflows, lessons and quizzes, security fixes, email verification |
+| HTTP | 54 | Catalog, registration, CSRF, login, access control, enrollment, headers, rate limit, logout, 404 |
+| **Total** | **278** | |
 
----
+The model runner also performs 18 health checks first, not counted above. HTTP tests expect `http://localhost/learning-management-system/public`.
+
 ## Project structure
 ```bash
 learning-management-system/
-├── bin/
-│   └── install.php
-├── config/
-│   ├── app.php
-│   ├── database.php
-│   └── security.php
-├── database/
-│   ├── schema.sql
-│   └── seed.php
 ├── public/
-│   ├── assets/
-│   └── index.php
+│   ├── index.php          # Front controller
+│   └── assets/            # css/app.css, js/app.js
 ├── src/
 │   ├── Core/
-│   │   ├── App.php
-│   │   ├── Controller.php
-│   │   ├── Database.php
-│   │   ├── Model.php
-│   │   ├── Request.php
-│   │   ├── Response.php
-│   │   ├── Router.php
-│   │   ├── Session.php
-│   │   ├── Validator.php
-│   │   └── View.php
 │   ├── Controllers/
-│   │   ├── AdminController.php
-│   │   ├── AuthController.php
-│   │   ├── CourseController.php
-│   │   ├── DashboardController.php
-│   │   ├── LessonController.php
-│   │   ├── QuizController.php
-│   │   └── TeachController.php
 │   ├── Models/
-│   │   ├── Attempt.php
-│   │   ├── Course.php
-│   │   ├── Enrollment.php
-│   │   ├── Lesson.php
-│   │   ├── Quiz.php
-│   │   └── User.php
 │   ├── Middleware/
-│   │   ├── AuthMiddleware.php
-│   │   └── CsrfMiddleware.php
 │   ├── Security/
-│   │   ├── Csrf.php
-│   │   ├── Hash.php
-│   │   └── Sanitizer.php
 │   └── Support/
-│       └── Flash.php
-├── tests/
-│   └── run.php
 ├── views/
-└── README.md/
+├── config/
+├── database/schema.sql
+├── storage/
+│   ├── logs/
+│   └── materials/
+└── tests/
+    ├── run.php
+    └── http/run.php
 ```
 
----
-## Development notes
-- All PHP source files should declare `strict_types=1`.
-- Keep application classes under the `App\` namespace and follow the PSR-4 mapping `App\` → `src/`.
-- Keep database access inside models or dedicated data-access code; use PDO prepared statements.
-- Validate request data before performing application operations.
-- Escape all dynamic values at the output boundary.
-- Apply CSRF protection to every state-changing route.
-- Keep secrets and environment-specific settings outside version control.
-- Ensure `storage/logs/` is writable by the PHP process and is not publicly exposed.
-
----
-## License
-No license has been selected for this project yet. Unless and until a license is added, all rights are reserved by the project owner @ahmedmedhat-se.
+## Limitations and roadmap
+- [ ] Password reset
+- [ ] Notifications for approval events
+- [ ] Per-lesson completion tracking
+- [ ] Discussion forum and Q&A
+- [ ] Deadlines and calendar
+- [ ] Certificates
+- [ ] CSV import and grade export
+- [ ] REST API
+- [ ] Internationalization
+- [ ] Dark mode (styles exist but are disabled)
+- [ ] Multi-tenancy
