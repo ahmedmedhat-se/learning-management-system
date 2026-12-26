@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use App\Core\App;
+use App\Core\Request;
 use App\Core\Role;
 use App\Core\Session;
 use App\Core\View;
@@ -40,6 +41,15 @@ $accountColumn = $isActive
     ];
 
 $roleLabel = $isActive ? Role::label($userRole) : 'Guest';
+
+$noindexPaths = [
+    '/login', '/register', '/pending', '/verify-notice', '/suspended',
+    '/verify-email', '/forgot-password', '/reset-password',
+    '/admin', '/admin/approvals', '/admin/assistants', '/admin/audit',
+    '/profile',
+];
+$currentPath = (new Request())->path();
+$noindex = in_array($currentPath, $noindexPaths, true);
 ?>
 <!DOCTYPE html>
 <html lang="en" data-bs-theme="light">
@@ -48,6 +58,9 @@ $roleLabel = $isActive ? Role::label($userRole) : 'Guest';
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="<?= Csrf::token() ?>">
+    <?php if ($noindex): ?>
+        <meta name="robots" content="noindex">
+    <?php endif; ?>
     <title><?= View::escape($pageTitle) ?> · <?= View::escape($appName) ?></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
