@@ -19,7 +19,6 @@ It supports four roles with approval workflows, course authoring, quizzes, enrol
 - [Routes](#routes)
 - [Testing](#testing)
 - [Project structure](#project-structure)
-- [Limitations and roadmap](#limitations-and-roadmap)
 
 ## Features
 | Area | Highlights |
@@ -521,16 +520,3 @@ learning-management-system/
     ├── run.php
     └── http/run.php
 ```
-
-## Limitations and roadmap
-- [ ] Password reset
-- [ ] Notifications for approval events
-- [ ] Per-lesson completion tracking
-- [ ] Discussion forum and Q&A
-- [ ] Deadlines and calendar
-- [ ] Certificates
-- [ ] CSV import and grade export
-- [ ] REST API
-- [ ] Internationalization
-- [ ] Dark mode (styles exist but are disabled)
-- [ ] Multi-tenancy
