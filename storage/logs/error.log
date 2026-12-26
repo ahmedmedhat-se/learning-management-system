@@ -1,9 +1,0 @@
-[25-Dec-2026 11:18:01 UTC] Database connection failed: SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it
-[25-Dec-2026 11:23:43 UTC] ErrorException: Trying to access array offset on value of type null in D:\xampp\htdocs\learning-management-system\tests\http\run.php:265
-Stack trace:
-#0 D:\xampp\htdocs\learning-management-system\tests\http\run.php(265): App\Core\App::App\Core\{closure}(2, 'Trying to acces...', 'D:\\xampp\\htdocs...', 265)
-#1 {main}
-[25-Dec-2026 11:26:12 UTC] ErrorException: Trying to access array offset on value of type null in D:\xampp\htdocs\learning-management-system\tests\http\run.php:265
-Stack trace:
-#0 D:\xampp\htdocs\learning-management-system\tests\http\run.php(265): App\Core\App::App\Core\{closure}(2, 'Trying to acces...', 'D:\\xampp\\htdocs...', 265)
-#1 {main}

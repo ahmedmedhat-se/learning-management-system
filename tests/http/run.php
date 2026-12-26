@@ -6,14 +6,10 @@ declare(strict_types=1);
  * ---------------
  * Exercises the full request lifecycle against a live Apache server:
  * routing, middleware, controllers, sessions, CSRF, role gates,
- * redirects, response headers, and rate limiting.
+ * redirects, response headers, rate limiting, and the approval queue.
  *
  * Run:
  *   php tests/http/run.php
- *
- * Requires:
- *   - Apache running on http://localhost (XAMPP default)
- *   - Database seeded with the schema
  */
 
 require dirname(__DIR__) . '/helpers.php';
@@ -22,6 +18,7 @@ require __DIR__ . '/HttpClient.php';
 
 use App\Core\Database;
 use App\Core\Role;
+use App\Models\ApprovalRequest;
 use App\Models\Course;
 use App\Models\Enrollment;
 use App\Models\User;
@@ -52,7 +49,7 @@ function httpCookieReset(HttpClient $c): void
 function createHttpUser(string $email, string $password, string $role, string $status = 'active'): int
 {
     $id = User::create([
-        'name' => 'HTTP ' . ucfirst($role),
+        'name' => 'HTTP ' . ucfirst(str_replace('_', ' ', $role)),
         'email' => $email,
         'password' => $password,
     ]);
@@ -143,11 +140,13 @@ $adminEmail = 'http_admin_' . bin2hex(random_bytes(3)) . '@lms.test';
 $studentEmail = 'http_student_' . bin2hex(random_bytes(3)) . '@lms.test';
 $instructorEmail = 'http_instructor_' . bin2hex(random_bytes(3)) . '@lms.test';
 $pendingEmail = 'http_pending_' . bin2hex(random_bytes(3)) . '@lms.test';
+$taEmail = 'http_ta_' . bin2hex(random_bytes(3)) . '@lms.test';
 
 $adminId = createHttpUser($adminEmail, $password, Role::ADMIN);
 $studentId = createHttpUser($studentEmail, $password, Role::STUDENT);
 $instructorId = createHttpUser($instructorEmail, $password, Role::INSTRUCTOR);
 $pendingId = createHttpUser($pendingEmail, $password, Role::STUDENT, 'pending');
+$taId = createHttpUser($taEmail, $password, Role::TEACHER_ASSISTANT);
 
 $courseId = Course::create([
     'title' => 'HTTP Test Course',
@@ -212,7 +211,7 @@ $t->assertTrue(locationContains($r, 'verify-notice'), 'Redirects to /verify-noti
 deleteHttpUser($regEmail);
 
 /* =============================================================
- * 3. CSRF rejection
+ * 3. CSRF rejection — styled 403
  * ============================================================= */
 
 httpSection($t, 'Security · CSRF rejection');
@@ -225,7 +224,10 @@ $r = $client->post('index.php?route=/login', [
 ]);
 
 $t->assertSame(403, $r['status'], 'Invalid CSRF returns 403');
-$t->assertTrue(str_contains($r['body'], 'CSRF'), 'CSRF error message shown');
+$t->assertTrue(
+    str_contains($r['body'], 'expired') || str_contains($r['body'], 'Session') || str_contains($r['body'], 'lms-error-page'),
+    'Styled error page renders'
+);
 
 $after = $client->get('index.php?route=/admin');
 $t->assertSame(302, $after['status'], 'Session not created after CSRF failure');
@@ -263,6 +265,9 @@ $t->assertSame(403, $r['status'], 'Student denied /assistant (403)');
 
 $r = $client->get('index.php?route=/teach/quizzes');
 $t->assertSame(403, $r['status'], 'Student denied /teach/quizzes (403)');
+
+$r = $client->get('index.php?route=/admin/approvals');
+$t->assertSame(403, $r['status'], 'Student denied /admin/approvals (403)');
 
 /* =============================================================
  * 6. Login flow — admin
@@ -315,7 +320,6 @@ $enrollment = Enrollment::findByUserAndCourse($studentId, $courseId);
 $t->assertNotNull($enrollment, 'Enrollment row created');
 $t->assertSame('pending', $enrollment['status'], 'Enrollment starts pending');
 
-// Admin approves
 httpCookieReset($client);
 loginFlow($client, $adminEmail, $password);
 $page = $client->get('index.php?route=/enrollments');
@@ -379,6 +383,9 @@ $t->assertTrue(locationContains($r, '/login'), 'Redirects to /login');
 $r = $client->get('index.php?route=/admin');
 $t->assertSame(302, $r['status'], 'Unauthenticated /admin redirects (302)');
 
+$r = $client->get('index.php?route=/admin/approvals');
+$t->assertSame(302, $r['status'], 'Unauthenticated /admin/approvals redirects (302)');
+
 /* =============================================================
  * 12. Logout
  * ============================================================= */
@@ -427,16 +434,226 @@ $t->assertTrue(
 );
 
 /* =============================================================
+ * 15. Approval queue — end-to-end
+ * ============================================================= */
+
+httpSection($t, 'Approval queue · end-to-end');
+
+// Instructor creates a lesson — should create an approval request
+httpCookieReset($client);
+loginFlow($client, $instructorEmail, $password);
+
+$page = $client->get('index.php?route=/teach/courses/' . $courseId . '/lessons');
+$csrf = $client->extractCsrf($page['body']);
+$t->assertNotNull($csrf, 'Lessons page has CSRF for lesson form');
+
+$r = $client->post('index.php?route=/teach/lessons', [
+    '_csrf' => $csrf,
+    'course_id' => $courseId,
+    'title' => 'Approval Queue Test Lesson',
+    'content' => 'Lesson content for the approval queue test.',
+    'position' => 99,
+]);
+$t->assertSame(302, $r['status'], 'POST /teach/lessons redirects');
+$t->assertTrue(locationContains($r, '/teach/courses/' . $courseId . '/lessons'), 'Redirects to lessons page');
+
+// Lesson should exist with pending status
+$lessonRow = Database::connection()
+    ->query('SELECT id, status FROM lessons WHERE course_id = ' . (int) $courseId . ' AND title = "Approval Queue Test Lesson"')
+    ->fetch();
+$t->assertNotNull($lessonRow, 'Lesson row created');
+$t->assertSame('pending', $lessonRow['status'] ?? '', 'Lesson starts with pending status');
+
+$pendingLessonId = (int) ($lessonRow['id'] ?? 0);
+
+// ApprovalRequest should be created
+$pending = ApprovalRequest::pending(ApprovalRequest::ACTION_LESSON_CREATE);
+$t->assertTrue(count($pending) >= 1, 'Lesson appears in approval queue');
+
+$foundRequest = null;
+foreach ($pending as $req) {
+    if ((int) $req['entity_id'] === $pendingLessonId && (int) $req['actor_id'] === $instructorId) {
+        $foundRequest = $req;
+        break;
+    }
+}
+$t->assertNotNull($foundRequest, 'Approval request exists for the lesson');
+$reqId = (int) ($foundRequest['id'] ?? 0);
+
+// Admin views the approval queue
+httpCookieReset($client);
+loginFlow($client, $adminEmail, $password);
+
+$r = $client->get('index.php?route=/admin/approvals');
+$t->assertSame(200, $r['status'], 'GET /admin/approvals returns 200');
+$t->assertTrue(str_contains($r['body'], 'Approval queue'), 'Approval queue page renders');
+$t->assertTrue(str_contains($r['body'], 'Approval Queue Test Lesson') || str_contains($r['body'], 'New lesson'), 'Lesson appears in queue');
+
+$r = $client->get('index.php?route=/admin/approvals&type=lesson_create');
+$t->assertSame(200, $r['status'], 'Approval queue filter returns 200');
+
+$r = $client->get('index.php?route=/admin/approvals&q=Approval');
+$t->assertSame(200, $r['status'], 'Approval queue search returns 200');
+
+// Admin approves the request
+$page = $client->get('index.php?route=/admin/approvals');
+$csrf = $client->extractCsrf($page['body']);
+$t->assertNotNull($csrf, 'Approval page has CSRF');
+
+$r = $client->post('index.php?route=/admin/approvals/' . $reqId . '/approve', ['_csrf' => $csrf]);
+$t->assertSame(302, $r['status'], 'POST /admin/approvals/{id}/approve redirects');
+
+// Lesson status should now be published
+$lessonAfter = Database::connection()
+    ->query('SELECT status FROM lessons WHERE id = ' . $pendingLessonId)
+    ->fetch();
+$t->assertSame('published', $lessonAfter['status'] ?? '', 'Lesson status updated to published');
+
+// Request should be marked approved
+$reqAfter = ApprovalRequest::find($reqId);
+$t->assertSame('approved', $reqAfter['status'] ?? '', 'Approval request marked approved');
+$t->assertNotNull($reqAfter['reviewed_by'], 'Reviewer recorded');
+$t->assertNotNull($reqAfter['reviewed_at'], 'Review timestamp recorded');
+
+// Student should now see the lesson
+httpCookieReset($client);
+loginFlow($client, $studentEmail, $password);
+
+$r = $client->get('index.php?route=/courses/' . $courseId);
+$t->assertSame(200, $r['status'], 'Student can view course after approval');
+$t->assertTrue(str_contains($r['body'], 'Approval Queue Test Lesson'), 'Approved lesson visible to student');
+
+// Reject flow — create another lesson, reject it
+httpCookieReset($client);
+loginFlow($client, $instructorEmail, $password);
+
+$page = $client->get('index.php?route=/teach/courses/' . $courseId . '/lessons');
+$csrf = $client->extractCsrf($page['body']);
+$r = $client->post('index.php?route=/teach/lessons', [
+    '_csrf' => $csrf,
+    'course_id' => $courseId,
+    'title' => 'Rejected Test Lesson',
+    'content' => 'This lesson will be rejected.',
+    'position' => 100,
+]);
+
+$rejectedLessonRow = Database::connection()
+    ->query('SELECT id FROM lessons WHERE course_id = ' . (int) $courseId . ' AND title = "Rejected Test Lesson"')
+    ->fetch();
+$t->assertNotNull($rejectedLessonRow, 'Second lesson created');
+$rejectedLessonId = (int) ($rejectedLessonRow['id'] ?? 0);
+
+$pending2 = ApprovalRequest::pending(ApprovalRequest::ACTION_LESSON_CREATE);
+$foundRequest2 = null;
+foreach ($pending2 as $req) {
+    if ((int) $req['entity_id'] === $rejectedLessonId) {
+        $foundRequest2 = $req;
+        break;
+    }
+}
+$t->assertNotNull($foundRequest2, 'Second approval request exists');
+$reqId2 = (int) ($foundRequest2['id'] ?? 0);
+
+httpCookieReset($client);
+loginFlow($client, $adminEmail, $password);
+$page = $client->get('index.php?route=/admin/approvals');
+$csrf = $client->extractCsrf($page['body']);
+
+$r = $client->post('index.php?route=/admin/approvals/' . $reqId2 . '/reject', ['_csrf' => $csrf]);
+$t->assertSame(302, $r['status'], 'POST /admin/approvals/{id}/reject redirects');
+
+$lessonAfter2 = Database::connection()
+    ->query('SELECT status FROM lessons WHERE id = ' . $rejectedLessonId)
+    ->fetch();
+$t->assertSame('rejected', $lessonAfter2['status'] ?? '', 'Lesson status set to rejected');
+
+// Student should NOT see the rejected lesson
+httpCookieReset($client);
+loginFlow($client, $studentEmail, $password);
+
+$r = $client->get('index.php?route=/courses/' . $courseId);
+$t->assertTrue(!str_contains($r['body'], 'Rejected Test Lesson'), 'Rejected lesson hidden from student');
+
+// Cleanup approval requests + lessons
+Database::connection()->prepare('DELETE FROM approval_requests WHERE entity_id IN (:a, :b) AND action_type = "lesson_create"')
+    ->execute(['a' => $pendingLessonId, 'b' => $rejectedLessonId]);
+Database::connection()->prepare('DELETE FROM lessons WHERE id IN (:a, :b)')
+    ->execute(['a' => $pendingLessonId, 'b' => $rejectedLessonId]);
+
+/* =============================================================
+ * 16. Approval queue — access control
+ * ============================================================= */
+
+httpSection($t, 'Approval queue · access control');
+
+httpCookieReset($client);
+loginFlow($client, $studentEmail, $password);
+
+$r = $client->get('index.php?route=/admin/approvals');
+$t->assertSame(403, $r['status'], 'Student denied /admin/approvals (403)');
+
+httpCookieReset($client);
+loginFlow($client, $instructorEmail, $password);
+
+$r = $client->get('index.php?route=/admin/approvals');
+$t->assertSame(403, $r['status'], 'Instructor denied /admin/approvals (403)');
+
+httpCookieReset($client);
+loginFlow($client, $taEmail, $password);
+
+$r = $client->get('index.php?route=/admin/approvals');
+$t->assertSame(403, $r['status'], 'TA denied /admin/approvals (403)');
+
+/* =============================================================
+ * 17. Audit log search
+ * ============================================================= */
+
+httpSection($t, 'Audit log · search');
+
+httpCookieReset($client);
+loginFlow($client, $adminEmail, $password);
+
+$r = $client->get('index.php?route=/admin/audit');
+$t->assertSame(200, $r['status'], 'GET /admin/audit returns 200');
+
+$r = $client->get('index.php?route=/admin/audit&q=HTTP');
+$t->assertSame(200, $r['status'], 'Audit log search returns 200');
+
+$r = $client->get('index.php?route=/admin/audit&action=role');
+$t->assertSame(200, $r['status'], 'Audit log role filter returns 200');
+
+$r = $client->get('index.php?route=/admin/audit&action=status');
+$t->assertSame(200, $r['status'], 'Audit log status filter returns 200');
+
+/* =============================================================
+ * 18. Assistants page search
+ * ============================================================= */
+
+httpSection($t, 'Assistants · search');
+
+$r = $client->get('index.php?route=/admin/assistants');
+$t->assertSame(200, $r['status'], 'GET /admin/assistants returns 200');
+
+$r = $client->get('index.php?route=/admin/assistants&q=HTTP');
+$t->assertSame(200, $r['status'], 'Assistants search returns 200');
+
+/* =============================================================
  * Cleanup
  * ============================================================= */
+
+Database::connection()->prepare('DELETE FROM enrollments WHERE course_id = :id')->execute(['id' => $courseId]);
+Database::connection()->prepare('DELETE FROM approval_requests WHERE actor_id IN (:a, :b, :c)')
+    ->execute(['a' => $instructorId, 'b' => $studentId, 'c' => $taId]);
 
 deleteHttpCourse($courseId);
 deleteHttpUser($adminEmail);
 deleteHttpUser($studentEmail);
 deleteHttpUser($instructorEmail);
 deleteHttpUser($pendingEmail);
+deleteHttpUser($taEmail);
 clearThrottle($adminEmail);
 clearThrottle($studentEmail);
+clearThrottle($instructorEmail);
 
 echo "\n";
 $t->summary();
