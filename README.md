@@ -9,7 +9,6 @@ It supports four roles with approval workflows, course authoring, quizzes, enrol
 - [Technology stack](#technology-stack)
 - [System architecture](#system-architecture)
 - [Request lifecycle](#request-lifecycle)
-- [Roles and permissions](#roles-and-permissions)
 - [Core workflows](#core-workflows)
 - [File management](#file-management)
 - [Database design](#database-design)
@@ -157,18 +156,6 @@ flowchart TD
     I -->|No| X["403"]
     I -->|Yes| OK
 ```
-
-## Roles and permissions
-| Capability | Student | Teaching assistant | Instructor | Admin |
-|---|:---:|:---:|:---:|:---:|
-| Enroll in courses | ✅ | | | |
-| Author courses, lessons, quizzes | | | ✅ (own) | |
-| Upload and manage materials | | ✅ (assigned) | | |
-| Download materials | ✅ (approved enrollment) | ✅ (assigned) | ✅ (own) | ✅ |
-| Review enrollments | | | ✅ (own) | ✅ |
-| Assign assistants | | | ✅ (own) | ✅ |
-| Approve users and courses | | | | ✅ |
-| View audit log | | | | ✅ |
 
 ## Core workflows
 ### Registration and activation
