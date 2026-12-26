@@ -12,6 +12,17 @@ $filter = isset($filter) && is_string($filter) ? $filter : '';
 $recentDecided = $recentDecided ?? [];
 $link = static fn(string $path): string => App::url($path);
 
+$query = isset($_GET['q']) && is_string($_GET['q']) ? trim($_GET['q']) : '';
+
+if ($query !== '') {
+    $needle = strtolower($query);
+    $requests = array_values(array_filter($requests, static function (array $r) use ($needle): bool {
+        return str_contains(strtolower((string) ($r['actor_name'] ?? '')), $needle)
+            || str_contains(strtolower((string) ($r['actor_email'] ?? '')), $needle)
+            || str_contains(strtolower(ApprovalRequest::describe($r)), $needle);
+    }));
+}
+
 $tabs = [
     '' => 'All',
     ApprovalRequest::ACTION_ENROLLMENT => 'Enrollments',
@@ -74,6 +85,20 @@ $total = array_sum($counts);
     <?php endforeach; ?>
 </nav>
 
+<form method="get" action="<?= View::escape(rtrim((string) App::config('app.url', ''), '/')) ?>/index.php" class="lms-admin-search">
+    <input type="hidden" name="route" value="/admin/approvals">
+    <?php if ($filter !== ''): ?><input type="hidden" name="type" value="<?= View::escape($filter) ?>"><?php endif; ?>
+    <div class="lms-search">
+        <i class="bi bi-search lms-search-icon" aria-hidden="true"></i>
+        <input class="lms-search-input" type="search" name="q"
+               value="<?= View::escape($query) ?>" placeholder="Search by actor or action" maxlength="120" aria-label="Search approval queue">
+    </div>
+    <button class="btn btn-outline-secondary" type="submit"><i class="bi bi-search me-1"></i>Search</button>
+    <?php if ($query !== ''): ?>
+        <a class="btn btn-link lms-clear" href="<?= View::escape($link('/admin/approvals' . ($filter !== '' ? '?type=' . rawurlencode($filter) : ''))) ?>">Clear</a>
+    <?php endif; ?>
+</form>
+
 <div class="lms-panel">
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
@@ -89,7 +114,7 @@ $total = array_sum($counts);
                 <?php if (empty($requests)): ?>
                     <tr>
                         <td colspan="4" class="text-center text-body-secondary py-4">
-                            No pending requests<?= $filter !== '' ? ' of this type' : '' ?>.
+                            No pending requests<?= $filter !== '' ? ' of this type' : '' ?><?= $query !== '' ? ' matching your search' : '' ?>.
                         </td>
                     </tr>
                 <?php else: ?>

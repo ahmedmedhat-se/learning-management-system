@@ -9,6 +9,17 @@ $assignments = $assignments ?? [];
 $assistants = $assistants ?? [];
 $courses = $courses ?? [];
 $link = static fn(string $path): string => App::url($path);
+
+$query = isset($_GET['q']) && is_string($_GET['q']) ? trim($_GET['q']) : '';
+
+if ($query !== '') {
+    $needle = strtolower($query);
+    $assignments = array_values(array_filter($assignments, static function (array $a) use ($needle): bool {
+        return str_contains(strtolower((string) ($a['assistant_name'] ?? '')), $needle)
+            || str_contains(strtolower((string) ($a['assistant_email'] ?? '')), $needle)
+            || str_contains(strtolower((string) ($a['course_title'] ?? '')), $needle);
+    }));
+}
 ?>
 <header class="lms-admin-header">
     <div>
@@ -16,7 +27,7 @@ $link = static fn(string $path): string => App::url($path);
         <h1 class="lms-admin-title">Teacher Assistants</h1>
     </div>
     <a class="btn btn-outline-secondary" href="<?= View::escape($link('/admin')) ?>">
-        <i class="bi bi-arrow-left me-1"></i>Back to users
+        <i class="bi bi-arrow-left me-1"></i>Back to admin
     </a>
 </header>
 
@@ -76,12 +87,28 @@ $link = static fn(string $path): string => App::url($path);
         <div class="lms-panel">
             <div class="lms-panel-header">
                 <h2 class="lms-panel-title mb-0">Current assignments</h2>
+                <?php if (!empty($assignments)): ?>
+                    <span class="lms-panel-meta"><?= count($assignments) ?> assignment<?= count($assignments) === 1 ? '' : 's' ?></span>
+                <?php endif; ?>
             </div>
+
+            <form method="get" action="<?= View::escape(rtrim((string) App::config('app.url', ''), '/')) ?>/index.php" class="lms-admin-search">
+                <input type="hidden" name="route" value="/admin/assistants">
+                <div class="lms-search">
+                    <i class="bi bi-search lms-search-icon" aria-hidden="true"></i>
+                    <input class="lms-search-input" type="search" name="q"
+                           value="<?= View::escape($query) ?>" placeholder="Search by assistant or course" maxlength="120" aria-label="Search assignments">
+                </div>
+                <button class="btn btn-outline-secondary" type="submit"><i class="bi bi-search me-1"></i>Search</button>
+                <?php if ($query !== ''): ?>
+                    <a class="btn btn-link lms-clear" href="<?= View::escape($link('/admin/assistants')) ?>">Clear</a>
+                <?php endif; ?>
+            </form>
 
             <?php if (empty($assignments)): ?>
                 <div class="lms-empty">
                     <i class="bi bi-inbox" aria-hidden="true"></i>
-                    <p>No assistants assigned yet.</p>
+                    <p><?= $query !== '' ? 'No assignments match your search.' : 'No assistants assigned yet.' ?></p>
                 </div>
             <?php else: ?>
                 <ul class="lms-studio-list">
@@ -104,10 +131,10 @@ $link = static fn(string $path): string => App::url($path);
                             <div class="lms-studio-item-actions">
                                 <form method="post"
                                       action="<?= View::escape($link('/admin/assistants/' . $courseId . '/' . $assistantId . '/remove')) ?>"
-                                      class="d-inline">
+                                      class="d-inline"
+                                      data-confirm="Remove this assignment?">
                                     <?= Csrf::field() ?>
-                                    <button class="btn btn-sm btn-outline-danger" type="submit"
-                                            aria-label="Remove assignment">
+                                    <button class="btn btn-sm btn-outline-danger" type="submit" aria-label="Remove assignment">
                                         <i class="bi bi-x-circle"></i>
                                     </button>
                                 </form>
