@@ -39,7 +39,6 @@ This document serves two purposes: it is the **project reference**, and it is a 
 - [Project structure](#project-structure)
 - [Design decisions](#design-decisions)
 - [Troubleshooting](#troubleshooting)
-- [Roadmap](#roadmap)
 - [License](#license)
 
 ---
