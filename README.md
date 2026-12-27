@@ -845,18 +845,6 @@ learning-management-system/
 | Upload fails | `php.ini` limits and folder permissions |
 | Blank or 500 page | `storage/logs/error.log` |
 
-## Roadmap
-- [ ] Password reset
-- [ ] Notifications
-- [ ] Discussion forum
-- [ ] Deadlines and calendar
-- [ ] Certificates
-- [ ] CSV import and grade export
-- [ ] REST API
-- [ ] Internationalization
-- [ ] Dark mode
-- [ ] Multi-tenancy
-
 ## License
 **Proprietary License.** © 2026 Learning Management System. All rights reserved.
 This is a capstone project. The software and its documentation are proprietary and confidential. No part may be reproduced, distributed or transmitted in any form without prior written permission from the author.
